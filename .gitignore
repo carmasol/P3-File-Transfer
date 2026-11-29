@@ -24,11 +24,14 @@ dist-ssr
 *.sw?
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 # Variables d'environnement
 .env
 .env.*
 !.env.example
 =======
+=======
+>>>>>>> 8c1bcf252d9dc857b6dc2c77d86ddd1ac1da28bd
 
 # Variables d'environnement
 .env
@@ -51,4 +54,7 @@ Thumbs.db
 
 # Couverture des tests
 coverage/
+<<<<<<< HEAD
 >>>>>>> origin/main
+=======
+>>>>>>> 8c1bcf252d9dc857b6dc2c77d86ddd1ac1da28bd
