@@ -1,0 +1,53 @@
+/**
+ * Règles de validation de l'authentification (Zod).
+ *
+ * Ces schémas sont la source de vérité côté front : ils reflètent exactement
+ * les contraintes imposées par le back-end (voir Back-end/src/auth/auth.schema.ts).
+ *   - Email : format valide, normalisé (trim + minuscules) pour que
+ *     l'unicité en base soit fiable.
+ *   - Mot de passe : minimum 8 caractères.
+ */
+import { z } from 'zod'
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'L’email est requis.')
+  .pipe(z.email('Format d’email invalide.'))
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Le mot de passe doit contenir au moins 8 caractères.')
+
+export const signupSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    confirm: z.string(),
+  })
+  .refine((data) => data.password === data.confirm, {
+    message: 'Les mots de passe ne correspondent pas.',
+    path: ['confirm'],
+  })
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Le mot de passe est requis.'),
+})
+
+export type SignupValues = z.infer<typeof signupSchema>
+export type LoginValues = z.infer<typeof loginSchema>
+export type FieldErrors = Partial<Record<'email' | 'password' | 'confirm', string>>
+
+/** Convertit une erreur Zod en dictionnaire `champ -> premier message`. */
+export function toFieldErrors(error: z.ZodError): FieldErrors {
+  const errors: FieldErrors = {}
+  for (const issue of error.issues) {
+    const field = issue.path[0]
+    if (field === 'email' || field === 'password' || field === 'confirm') {
+      errors[field] ??= issue.message
+    }
+  }
+  return errors
+}
