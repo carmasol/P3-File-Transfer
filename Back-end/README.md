@@ -25,6 +25,54 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## DataShare — API
+
+Partage de fichiers : un utilisateur authentifié dépose un fichier sur
+MinIO (S3) et obtient un lien de téléchargement unique, qu'il retrouve dans
+« Mon espace » (liste, suppression, protection par mot de passe, expiration).
+
+### Démarrage
+
+```bash
+# 1. PostgreSQL + MinIO (bucket créé automatiquement)
+$ docker compose up -d
+
+# 2. Variables d'environnement
+$ cp .env.example .env   # puis renseigner les secrets
+
+# 3. Dépendances et base
+$ npm install
+$ npx prisma migrate deploy
+
+# 4. API sur http://localhost:3000
+$ npm run start:dev
+```
+
+Côté front-end, mettre `VITE_USE_MOCK=false` dans `Front-end/.env` pour
+utiliser cette API (le proxy Vite redirige `/api` vers le port 3000).
+
+### Endpoints
+
+| Méthode | Route | Accès | Description |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | public | Crée un compte et renvoie `{ token, user }` |
+| `POST` | `/auth/login` | public | Connexion, renvoie `{ token, user }` |
+| `GET` | `/auth/me` | JWT | Utilisateur courant |
+| `POST` | `/files` | JWT | Dépôt multipart (`file`, `password?`, `expiresInDays`) |
+| `GET` | `/files/mine` | JWT | Fichiers de l'utilisateur et leurs liens |
+| `DELETE` | `/files/:id` | JWT | Supprime le fichier (MinIO + base) |
+| `GET` | `/files/share/:token` | public | Métadonnées du partage |
+| `POST` | `/files/share/:token/download` | public | Téléchargement (`X-File-Password`) |
+
+L'authentification utilise un JWT Bearer (`Authorization: Bearer …`, durée
+`JWT_EXPIRES_IN`). Toutes les routes sont privées par défaut ; seules celles
+marquées `@Public()` sont accessibles sans jeton.
+
+Les liens de partage sont signés (`SHARE_SECRET`) et la base ne stocke que
+leur hash. Les fichiers restent privés dans MinIO : ils sont servis par l'API,
+qui vérifie le mot de passe, l'expiration et journalise chaque téléchargement
+(IP anonymisée).
+
 ## Project setup
 
 ```bash
