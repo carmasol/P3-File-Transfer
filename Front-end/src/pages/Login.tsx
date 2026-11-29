@@ -6,6 +6,8 @@ import { Button } from '../components/Button'
 import { Callout } from '../components/Callout'
 import { Input } from '../components/Form'
 import { useAuth } from '../context/useAuth'
+import { loginSchema, toFieldErrors } from '../lib/schemas/auth'
+import type { FieldErrors } from '../lib/schemas/auth'
 import './auth.css'
 
 export function Login() {
@@ -14,15 +16,29 @@ export function Login() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    setBusy(true)
     setError('')
+
+    // Validation Zod : email au format valide, mot de passe non vide.
+    const result = loginSchema.safeParse({ email, password })
+    if (!result.success) {
+      const errors = toFieldErrors(result.error)
+      setFieldErrors(errors)
+      if (!Object.keys(errors).length) {
+        setError(result.error.issues[0]?.message ?? 'Formulaire invalide.')
+      }
+      return
+    }
+    setFieldErrors({})
+
+    setBusy(true)
     try {
-      await signIn(email, password)
+      await signIn(result.data.email, result.data.password)
       navigate('/mes-fichiers')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connexion impossible.')
@@ -36,7 +52,7 @@ export function Login() {
       <Header />
 
       <main className="app-gradient__body">
-        <form className="card auth__card" onSubmit={handleSubmit}>
+        <form className="card auth__card" onSubmit={handleSubmit} noValidate>
           <h1 className="card__title">Connexion</h1>
 
           <Input
@@ -47,6 +63,7 @@ export function Login() {
             autoComplete="email"
             required
             value={email}
+            error={fieldErrors.email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
@@ -58,6 +75,7 @@ export function Login() {
             autoComplete="current-password"
             required
             value={password}
+            error={fieldErrors.password}
             onChange={(e) => setPassword(e.target.value)}
           />
 

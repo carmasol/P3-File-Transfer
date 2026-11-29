@@ -6,6 +6,8 @@ import { Button } from '../components/Button'
 import { Callout } from '../components/Callout'
 import { Input } from '../components/Form'
 import { useAuth } from '../context/useAuth'
+import { signupSchema, toFieldErrors } from '../lib/schemas/auth'
+import type { FieldErrors } from '../lib/schemas/auth'
 import './auth.css'
 
 export function Signup() {
@@ -15,19 +17,29 @@ export function Signup() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (password !== confirm) {
-      setError('Les mots de passe ne correspondent pas.')
+    setError('')
+
+    // Validation Zod : format email, mot de passe >= 8 caractères, confirmation.
+    const result = signupSchema.safeParse({ email, password, confirm })
+    if (!result.success) {
+      const errors = toFieldErrors(result.error)
+      setFieldErrors(errors)
+      if (!Object.keys(errors).length) {
+        setError(result.error.issues[0]?.message ?? 'Formulaire invalide.')
+      }
       return
     }
+    setFieldErrors({})
+
     setBusy(true)
-    setError('')
     try {
-      await signUp(email, password)
+      await signUp(result.data.email, result.data.password)
       navigate('/mes-fichiers')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Création du compte impossible.')
@@ -41,7 +53,7 @@ export function Signup() {
       <Header />
 
       <main className="app-gradient__body">
-        <form className="card auth__card" onSubmit={handleSubmit}>
+        <form className="card auth__card" onSubmit={handleSubmit} noValidate>
           <h1 className="card__title">Créer un compte</h1>
 
           <Input
@@ -52,6 +64,7 @@ export function Signup() {
             autoComplete="email"
             required
             value={email}
+            error={fieldErrors.email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
@@ -64,6 +77,7 @@ export function Signup() {
             minLength={8}
             required
             value={password}
+            error={fieldErrors.password}
             onChange={(e) => setPassword(e.target.value)}
           />
 
@@ -75,6 +89,7 @@ export function Signup() {
             autoComplete="new-password"
             required
             value={confirm}
+            error={fieldErrors.confirm}
             onChange={(e) => setConfirm(e.target.value)}
           />
 

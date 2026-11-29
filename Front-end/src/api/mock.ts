@@ -5,6 +5,7 @@
  *
  * Désactivable avec VITE_USE_MOCK=false dans .env local.
  */
+import { emailSchema, passwordSchema } from '../lib/schemas/auth'
 import type { ShareFile, ShareInfo, UploadResult, User } from './types'
 
 export const MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
@@ -100,7 +101,11 @@ function toShareFile(file: MockFile): ShareFile {
 
 export async function mockLogin(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
-  const user = [...users.values()].find((u) => u.email === email)
+  const normalizedEmail = emailSchema.safeParse(email)
+  if (!normalizedEmail.success) {
+    throw new Error('Email ou mot de passe incorrect.')
+  }
+  const user = [...users.values()].find((u) => u.email === normalizedEmail.data)
   if (!user || user.password !== password) {
     throw new Error('Email ou mot de passe incorrect.')
   }
@@ -112,22 +117,28 @@ export async function mockLogin(email: string, password: string): Promise<{ toke
 
 export async function mockRegister(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
-  if (password.length < 8) {
-    throw new Error('Le mot de passe doit contenir au moins 8 caractères.')
+  const parsedEmail = emailSchema.safeParse(email)
+  if (!parsedEmail.success) {
+    throw new Error(parsedEmail.error.issues[0]?.message ?? 'Format d’email invalide.')
   }
-  if ([...users.values()].some((u) => u.email === email)) {
+  const parsedPassword = passwordSchema.safeParse(password)
+  if (!parsedPassword.success) {
+    throw new Error(parsedPassword.error.issues[0]?.message ?? 'Mot de passe invalide.')
+  }
+  const normalizedEmail = parsedEmail.data
+  if ([...users.values()].some((u) => u.email === normalizedEmail)) {
     throw new Error('Un compte existe déjà avec cet email.')
   }
   const id = uuid()
-  const name = email.split('@')[0]
-  const user = { id, email, password, name }
+  const name = normalizedEmail.split('@')[0]
+  const user = { id, email: normalizedEmail, password, name }
   users.set(id, user)
   userFiles.set(id, new Set())
   seedFiles(id)
   const token = newToken()
   tokens.set(token, id)
   saveSession(id)
-  return { token, user: { id, email, name } }
+  return { token, user: { id, email: normalizedEmail, name } }
 }
 
 export async function mockCurrentUser(): Promise<User | null> {
