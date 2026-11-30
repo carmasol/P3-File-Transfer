@@ -14,22 +14,25 @@
 
   --color-ink: #1c1c1e; /* texte principal / logo */
   --color-ink-soft: #3d3d3f;
-  --color-muted: #8a8a8e; /* placeholders, textes secondaires */
-  --color-disabled: #b9b9bd;
+  --color-muted: #6f6f74; /* 5:1 sur blanc — WCAG 1.4.3 */
+  --color-disabled: #b9b9bd; /* composants inactifs : exemptés de contraste */
 
-  --color-primary: #ec7d3c; /* orange d'accent (boutons, liens) */
+  --color-primary: #ec7d3c; /* orange d'accent décoratif (fonds, halos) */
+  --color-primary-text: #a34a12; /* 5.9:1 sur blanc, 5.2:1 sur #fdeedd — WCAG 1.4.3 */
   --color-primary-soft: #fdeedd; /* fond pêche clair des boutons */
-  --color-danger: #d64545;
+  --color-danger: #b52b2b; /* 6.3:1 sur blanc, 4.9:1 sur #fadddd */
   --color-danger-soft: #fadddd;
-  --color-warning: #e8a13c;
+  --color-warning: #8a5a00; /* 5.9:1 sur blanc */
   --color-warning-soft: #fdeede;
-  --color-info: #3e7fc1;
+  --color-info: #2b5f96; /* 6.6:1 sur blanc */
   --color-info-soft: #ddebfa;
 
   --color-surface: #ffffff;
   --color-surface-alt: #faf3ec;
-  --color-border: #e9e2da;
+  --color-border: #e9e2da; /* bordures décoratives */
+  --color-border-input: #b9b1a8; /* bordures de contrôles : 3:1 (WCAG 1.4.11) */
   --color-border-soft: #f1ede8;
+  --color-focus: #1c1c1e; /* anneau de focus, 17:1 sur blanc */
 
   /* ---- Typographie ---- */
   --font-sans:
@@ -106,6 +109,65 @@ a {
   color: inherit;
 }
 
+/* ============================================================
+   Accessibilité (RGAA 4.1 / WCAG 2.2 AA)
+   ============================================================ */
+
+/* Anneau de focus visible et contrasté — WCAG 2.4.7 / RGAA 10.7 */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Contenu réservé aux lecteurs d'écran — WCAG 1.3.1 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Lien d'évitement — WCAG 2.4.1 */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 0 0 var(--radius-sm) 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+/* Conteneur de page ciblé par le lien d'évitement */
+main:focus {
+  outline: none;
+}
+
+/* Respect de la préférence « réduire les animations » — WCAG 2.3.3 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ---- Utilitaires partagés ---- */
 
 /* Écran plein avec fond dégradé de marque */
@@ -164,7 +226,7 @@ a {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--text-sm);
   text-align: center;
   text-decoration: underline;
@@ -178,7 +240,8 @@ a {
 .copyright {
   padding: var(--space-4) var(--space-5);
   font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.85);
+  /* Texte sombre sur le dégradé : 8.4:1 en haut, 4.9:1 en bas (WCAG 1.4.3) */
+  color: var(--color-ink);
 }
 
 @media (min-width: 768px) {

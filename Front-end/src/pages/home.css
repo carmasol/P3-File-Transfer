@@ -25,6 +25,13 @@
   transform: scale(1.05);
 }
 
+/* Anneau de focus clair sur le bouton sombre (WCAG 1.4.11) */
+.home__cloud:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--color-focus);
+}
+
 /* Halo circulaire autour du bouton nuage */
 .home__cloud-halo {
   position: absolute;

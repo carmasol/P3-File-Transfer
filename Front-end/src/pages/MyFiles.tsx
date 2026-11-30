@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { Tabs } from '../components/Tabs'
@@ -23,8 +23,13 @@ export function MyFiles() {
   const navigate = useNavigate()
 
   const [files, setFiles] = useState<ShareFile[]>([])
+  const [filesLoading, setFilesLoading] = useState(true)
   const [filter, setFilter] = useState<FileFilter>('all')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  const burgerRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!loading && !user) {
@@ -35,15 +40,47 @@ export function MyFiles() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    listFiles(user.id).then((data) => {
-      if (!cancelled) setFiles(data)
-    })
+    listFiles(user.id)
+      .then((data) => {
+        if (!cancelled) setFiles(data)
+      })
+      .finally(() => {
+        if (!cancelled) setFilesLoading(false)
+      })
     return () => {
       cancelled = true
     }
   }, [user])
 
-  if (loading || !user) return null
+  // Tiroir mobile : focus sur la fermeture à l'ouverture, Échap pour fermer.
+  useEffect(() => {
+    if (!drawerOpen) return
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen])
+
+  const closeDrawer = () => {
+    setDrawerOpen(false)
+    burgerRef.current?.focus()
+  }
+
+  if (loading) {
+    return (
+      <div className="files">
+        <div className="files__main">
+          <main className="files__content" id="contenu" tabIndex={-1}>
+            <p role="status">Chargement de votre espace…</p>
+          </main>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) return null
 
   const visible = files.filter((file) => {
     if (filter === 'active') return file.status === 'active'
@@ -54,6 +91,7 @@ export function MyFiles() {
   const handleDelete = async (file: ShareFile) => {
     await deleteFile(user.id, file.id)
     setFiles((current) => current.filter((f) => f.id !== file.id))
+    setNotice(`Le fichier ${file.name} a été supprimé.`)
   }
 
   const handleDownload = (file: ShareFile) => {
@@ -63,12 +101,17 @@ export function MyFiles() {
   return (
     <div className="files">
       {/* ------ Barre latérale (desktop) / tiroir (mobile) ------ */}
-      <aside className={`files__sidebar ${drawerOpen ? 'files__sidebar--open' : ''}`}>
+      <aside
+        id="drawer-nav"
+        className={`files__sidebar ${drawerOpen ? 'files__sidebar--open' : ''}`}
+        aria-label="Navigation de l'espace"
+      >
         <button
+          ref={closeRef}
           type="button"
           className="files__sidebar-close"
           aria-label="Fermer le menu"
-          onClick={() => setDrawerOpen(false)}
+          onClick={closeDrawer}
         >
           <CloseIcon size={18} />
         </button>
@@ -77,8 +120,10 @@ export function MyFiles() {
           DataShare
         </Link>
 
-        <nav className="files__nav" aria-label="Navigation de l'espace">
-          <span className="files__nav-item files__nav-item--active">Mes fichiers</span>
+        <nav className="files__nav" aria-label="Navigation principale">
+          <span className="files__nav-item files__nav-item--active" aria-current="page">
+            Mes fichiers
+          </span>
         </nav>
 
         <div className="files__sidebar-footer">
@@ -96,10 +141,12 @@ export function MyFiles() {
       </aside>
 
       {drawerOpen && (
-        <div
+        <button
+          type="button"
           className="files__overlay"
-          onClick={() => setDrawerOpen(false)}
-          aria-hidden
+          aria-label="Fermer le menu"
+          tabIndex={-1}
+          onClick={closeDrawer}
         />
       )}
 
@@ -108,9 +155,12 @@ export function MyFiles() {
         <header className="files__topbar">
           <div className="files__topbar-mobile">
             <button
+              ref={burgerRef}
               type="button"
               className="files__burger"
               aria-label="Ouvrir le menu"
+              aria-expanded={drawerOpen}
+              aria-controls="drawer-nav"
               onClick={() => setDrawerOpen(true)}
             >
               <MenuIcon size={20} />
@@ -127,13 +177,19 @@ export function MyFiles() {
           </div>
         </header>
 
-        <main className="files__content">
+        <main className="files__content" id="contenu" tabIndex={-1}>
           <h1 className="files__title">Mes fichiers</h1>
 
           <Tabs value={filter} onChange={setFilter} />
 
-          {visible.length === 0 ? (
-            <div className="files__empty">
+          <div aria-live="polite" role="status" className="sr-only">
+            {notice}
+          </div>
+
+          {filesLoading ? (
+            <p role="status">Chargement de vos fichiers…</p>
+          ) : visible.length === 0 ? (
+            <div className="files__empty" role="status">
               <CloudUploadIcon size={28} />
               <p>Aucun fichier {filter === 'all' ? '' : 'dans cette catégorie'} pour le moment.</p>
               <Button variant="primary" size="sm" onClick={() => navigate('/upload')}>
@@ -143,13 +199,17 @@ export function MyFiles() {
           ) : (
             <ul className="files__list">
               {visible.map((file) => (
-                <li key={file.id} className={`filerow ${file.status === 'expired' ? 'filerow--expired' : ''}`}>
+                <li
+                  key={file.id}
+                  className={`filerow ${file.status === 'expired' ? 'filerow--expired' : ''}`}
+                >
                   <span className="filerow__icon">
                     <FileIcon size={18} />
                   </span>
                   <span className="filerow__meta">
                     <span className="filerow__name" title={file.name}>
-                      {truncateMiddle(file.name, 40)}
+                      <span className="sr-only">{file.name}</span>
+                      <span aria-hidden="true">{truncateMiddle(file.name, 40)}</span>
                     </span>
                     <span className="filerow__sub">
                       {formatBytes(file.sizeBytes)} · {formatExpiry(file.expiresAt)}
@@ -165,7 +225,7 @@ export function MyFiles() {
                       <button
                         type="button"
                         className="filerow__action"
-                        aria-label="Télécharger"
+                        aria-label={`Télécharger ${file.name}`}
                         onClick={() => handleDownload(file)}
                       >
                         <DownloadIcon size={15} />
@@ -173,7 +233,7 @@ export function MyFiles() {
                       <button
                         type="button"
                         className="filerow__action filerow__action--danger"
-                        aria-label="Supprimer"
+                        aria-label={`Supprimer ${file.name}`}
                         onClick={() => handleDelete(file)}
                       >
                         <TrashIcon size={15} />

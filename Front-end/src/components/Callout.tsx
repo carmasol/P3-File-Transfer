@@ -15,10 +15,22 @@ type CalloutProps = {
   children: ReactNode
 }
 
+/**
+ * Message d'information ou d'erreur.
+ * - `error` → `role="alert"` (annonce immédiate « assertive »).
+ * - `info` / `warning` → `role="status"` (annonce polie), WCAG 4.1.3.
+ */
 export function Callout({ tone = 'info', children }: CalloutProps) {
   return (
-    <div className={`callout callout--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
-      <span className="callout__icon">{icons[tone]}</span>
+    <div
+      className={`callout callout--${tone}`}
+      role={tone === 'error' ? 'alert' : 'status'}
+      aria-live={tone === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
+    >
+      <span className="callout__icon" aria-hidden>
+        {icons[tone]}
+      </span>
       <span>{children}</span>
     </div>
   )
