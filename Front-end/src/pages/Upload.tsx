@@ -88,7 +88,7 @@ export function Upload() {
     <div className="app-gradient">
       <Header />
 
-      <main className="app-gradient__body upload">
+      <main className="app-gradient__body upload" id="contenu" tabIndex={-1}>
         <h1 className="hero-title upload__hero-title">
           Tu veux partager un fichier&nbsp;?
         </h1>
@@ -107,9 +107,16 @@ export function Upload() {
                   : expiryLabel.toLowerCase()}
                 &nbsp;!
               </p>
-              <a className="upload__link" href={shareUrl} target="_blank" rel="noreferrer">
+              <a
+                className="upload__link"
+                href={shareUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Ouvrir le lien de partage dans un nouvel onglet : ${shareUrl}`}
+              >
                 {shareUrl}
               </a>
+              <p className="sr-only">Le lien s'ouvre dans un nouvel onglet.</p>
               <div className="card__footer upload__actions">
                 <Button
                   block
@@ -118,6 +125,9 @@ export function Upload() {
                 >
                   {copied ? 'Lien copié !' : 'Copier le lien'}
                 </Button>
+                <p className="sr-only" role="status" aria-live="polite">
+                  {copied ? 'Lien de partage copié dans le presse-papiers.' : ''}
+                </p>
                 <Button variant="ghost" block onClick={() => pickFile(undefined)}>
                   Partager un autre fichier
                 </Button>
@@ -142,13 +152,15 @@ export function Upload() {
                   </span>
                   <span className="upload__file-meta">
                     <span className="upload__file-name" title={file.name}>
-                      {truncateMiddle(file.name, 30)}
+                      <span className="sr-only">{file.name}</span>
+                      <span aria-hidden="true">{truncateMiddle(file.name, 30)}</span>
                     </span>
                     <span className="upload__file-size">{formatBytes(file.size)}</span>
                   </span>
                   <Button
                     variant="primary"
                     size="sm"
+                    aria-label={`Changer de fichier (actuellement ${file.name})`}
                     onClick={() => inputRef.current?.click()}
                   >
                     Changer
@@ -171,13 +183,18 @@ export function Upload() {
                   onDrop={onDrop}
                   role="button"
                   tabIndex={0}
+                  aria-label="Choisir un fichier à téléverser"
+                  aria-describedby="upload-dropzone-help"
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click()
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      inputRef.current?.click()
+                    }
                   }}
                 >
                   <CloudUploadIcon size={22} />
                   <span>Choisir un fichier</span>
-                  <small>ou glisse-le ici — max 1 Go</small>
+                  <small id="upload-dropzone-help">ou glisse-le ici — max 1 Go</small>
                 </div>
               )}
 
@@ -188,6 +205,8 @@ export function Upload() {
                 label="Mot de passe"
                 type="password"
                 placeholder="Optionnel"
+                hint="Laissez vide pour un lien de téléchargement public."
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />

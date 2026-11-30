@@ -13,7 +13,7 @@ export function Home() {
   return (
     <div className="app-gradient">
       <Header />
-      <main className="app-gradient__body home">
+      <main className="app-gradient__body home" id="contenu" tabIndex={-1}>
         <h1 className="hero-title home__title">Tu veux partager un fichier&nbsp;?</h1>
         <button
           type="button"

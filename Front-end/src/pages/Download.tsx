@@ -22,9 +22,10 @@ export function Download() {
   const [phase, setPhase] = useState<Phase>('loading')
   const [info, setInfo] = useState<ShareInfo | null>(null)
   const [password, setPassword] = useState('')
-  const [passwordError, setPasswordError] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -46,9 +47,17 @@ export function Download() {
 
   const handleDownload = async () => {
     if (!info) return
-    setBusy(true)
     setError('')
-    setPasswordError(false)
+    setPasswordError('')
+
+    // Validation côté client : requis uniquement si le fichier est protégé.
+    if (info.requiresPassword && password.trim() === '') {
+      setPasswordError('Le mot de passe est requis.')
+      document.getElementById('share-password')?.focus()
+      return
+    }
+
+    setBusy(true)
     try {
       const blob = await downloadSharedFile(token, password || undefined)
       const url = URL.createObjectURL(blob)
@@ -57,10 +66,12 @@ export function Download() {
       link.download = info.name
       link.click()
       URL.revokeObjectURL(url)
+      setStatus(`Téléchargement de ${info.name} démarré.`)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Téléchargement impossible.'
       if (message.toLowerCase().includes('mot de passe')) {
-        setPasswordError(true)
+        setPasswordError(message)
+        document.getElementById('share-password')?.focus()
       } else {
         setError(message)
         if (message.toLowerCase().includes('plus disponible')) {
@@ -76,13 +87,17 @@ export function Download() {
     <div className="app-gradient">
       <Header />
 
-      <main className="app-gradient__body download">
-        <section className="card download__card" aria-labelledby="download-title">
+      <main className="app-gradient__body download" id="contenu" tabIndex={-1}>
+        <section className="card download__card" aria-labelledby="download-title" aria-busy={busy}>
           <h1 className="card__title" id="download-title">
             Télécharger un fichier
           </h1>
 
-          {phase === 'loading' && <p className="download__loading">Chargement…</p>}
+          {phase === 'loading' && (
+            <p className="download__loading" role="status">
+              Chargement…
+            </p>
+          )}
 
           {phase === 'notfound' && (
             <Callout tone="error">{error || "Ce fichier n'est plus disponible."}</Callout>
@@ -96,7 +111,8 @@ export function Download() {
                 </span>
                 <span className="download__file-meta">
                   <span className="download__file-name" title={info.name}>
-                    {info.name}
+                    <span className="sr-only">{info.name}</span>
+                    <span aria-hidden="true">{info.name}</span>
                   </span>
                   <span className="download__file-size">
                     {formatBytes(info.sizeBytes)}
@@ -118,20 +134,22 @@ export function Download() {
                       label="Mot de passe"
                       type="password"
                       placeholder="Saisissez le mot de passe"
+                      autoComplete="off"
+                      required
                       value={password}
+                      error={passwordError || undefined}
+                      hint="Ce fichier est protégé : saisissez le mot de passe fourni par l'expéditeur."
                       onChange={(e) => setPassword(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') void handleDownload()
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleDownload()
+                        }
                       }}
                     />
                   )}
 
-                  {passwordError && (
-                    <Callout tone="error">
-                      Mot de passe incorrect. Vérification du mot de passe…
-                    </Callout>
-                  )}
-                  {error && !passwordError && (
+                  {error && (
                     <Callout tone="error">
                       <AlertIcon size={13} /> {error}
                     </Callout>
@@ -141,13 +159,15 @@ export function Download() {
                     <Button
                       block
                       icon={<DownloadIcon size={15} />}
-                      disabled={info.requiresPassword && password.length === 0}
                       loading={busy}
                       onClick={handleDownload}
                     >
                       Télécharger
                     </Button>
                   </div>
+                  <p className="sr-only" role="status" aria-live="polite">
+                    {status}
+                  </p>
                 </>
               )}
             </>

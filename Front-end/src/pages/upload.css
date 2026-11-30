@@ -28,7 +28,7 @@
   gap: var(--space-1);
   padding: var(--space-5);
   margin-bottom: var(--space-4);
-  border: 1.5px dashed var(--color-border);
+  border: 1.5px dashed var(--color-border-input);
   border-radius: var(--radius-md);
   color: var(--color-ink-soft);
   font-size: var(--text-base);
@@ -110,7 +110,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--color-surface-alt);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--text-sm);
   text-decoration: underline;
   overflow: hidden;

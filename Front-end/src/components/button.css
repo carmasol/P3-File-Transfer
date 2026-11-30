@@ -3,6 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  min-height: 30px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-weight: 600;
@@ -18,13 +19,18 @@
   cursor: not-allowed;
 }
 
+.btn[aria-disabled='true'] {
+  cursor: progress;
+}
+
 .btn--md {
   padding: 9px 16px;
   font-size: var(--text-sm);
 }
 
 .btn--sm {
-  padding: 6px 12px;
+  padding: 8px 12px;
+  min-height: 32px;
   font-size: var(--text-xs);
 }
 
@@ -33,11 +39,11 @@
   width: 100%;
 }
 
-/* Primaire : fond pêche, texte + bordure orange */
+/* Primaire : fond pêche, texte + bordure orange foncé (contraste AA) */
 .btn--primary {
   background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--color-primary-text);
+  color: var(--color-primary-text);
 }
 
 .btn--primary:hover:not(:disabled) {
@@ -63,7 +69,7 @@
 /* Fantôme : fond gris clair, texte gris (actions secondaires) */
 .btn--ghost {
   background: transparent;
-  border-color: var(--color-border);
+  border-color: var(--color-border-input);
   color: var(--color-ink-soft);
 }
 
@@ -89,8 +95,7 @@
 }
 
 /* Spinner de chargement */
-.btn__spinner {
-  width: 14px;
+.btn__spinner {  width: 14px;
   height: 14px;
   border: 2px solid currentColor;
   border-top-color: transparent;
@@ -102,4 +107,11 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Sur fond sombre, l'anneau par défaut manquerait de contraste (WCAG 1.4.11) */
+.btn--dark:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--color-focus);
 }

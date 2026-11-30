@@ -29,6 +29,8 @@ export function Login() {
     if (!result.success) {
       const errors = toFieldErrors(result.error)
       setFieldErrors(errors)
+      const firstInvalid = (['email', 'password'] as const).find((field) => errors[field])
+      if (firstInvalid) document.getElementById(`login-${firstInvalid}`)?.focus()
       if (!Object.keys(errors).length) {
         setError(result.error.issues[0]?.message ?? 'Formulaire invalide.')
       }
@@ -51,9 +53,9 @@ export function Login() {
     <div className="app-gradient">
       <Header />
 
-      <main className="app-gradient__body">
-        <form className="card auth__card" onSubmit={handleSubmit} noValidate>
-          <h1 className="card__title">Connexion</h1>
+      <main className="app-gradient__body" id="contenu" tabIndex={-1}>
+        <form className="card auth__card" onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
+          <h1 className="card__title" id="login-title">Connexion</h1>
 
           <Input
             id="login-email"

@@ -1,14 +1,26 @@
 import type { InputHTMLAttributes, SelectHTMLAttributes } from 'react'
 import './form.css'
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & {
-  label?: string
+type FieldA11yProps = {
   /** Message d'erreur affiché sous le champ (validation Zod). */
   error?: string
+  /** Aide persistante affichée sous le champ (ex. « 8 caractères minimum »). */
+  hint?: string
 }
 
-export function Input({ label, id, className = '', error, ...rest }: InputProps) {
-  const errorId = error && id ? `${id}-error` : undefined
+function describedBy(id: string | undefined, hasError: boolean, hint?: string): string | undefined {
+  if (!id) return undefined
+  const ids = [hasError ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean)
+  return ids.length ? ids.join(' ') : undefined
+}
+
+type InputProps = InputHTMLAttributes<HTMLInputElement> &
+  FieldA11yProps & {
+    label?: string
+  }
+
+export function Input({ label, id, className = '', error, hint, required, ...rest }: InputProps) {
+  const helpId = hint && id ? `${id}-hint` : undefined
   return (
     <div className={`field ${className}`}>
       {label && (
@@ -20,11 +32,17 @@ export function Input({ label, id, className = '', error, ...rest }: InputProps)
         id={id}
         className={`field__input${error ? ' field__input--invalid' : ''}`}
         aria-invalid={error ? true : undefined}
-        aria-describedby={errorId}
+        aria-describedby={describedBy(id, Boolean(error), hint)}
+        required={required}
         {...rest}
       />
+      {hint && (
+        <p className="field__hint" id={helpId}>
+          {hint}
+        </p>
+      )}
       {error && (
-        <p className="field__error" id={errorId} role="alert">
+        <p className="field__error" id={id ? `${id}-error` : undefined} role="alert">
           {error}
         </p>
       )}
@@ -32,14 +50,13 @@ export function Input({ label, id, className = '', error, ...rest }: InputProps)
   )
 }
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
-  label?: string
-  /** Message d'erreur affiché sous le champ (validation Zod). */
-  error?: string
-}
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
+  FieldA11yProps & {
+    label?: string
+  }
 
-export function Select({ label, id, className = '', error, children, ...rest }: SelectProps) {
-  const errorId = error && id ? `${id}-error` : undefined
+export function Select({ label, id, className = '', error, hint, required, children, ...rest }: SelectProps) {
+  const helpId = hint && id ? `${id}-hint` : undefined
   return (
     <div className={`field ${className}`}>
       {label && (
@@ -51,13 +68,19 @@ export function Select({ label, id, className = '', error, children, ...rest }: 
         id={id}
         className={`field__select${error ? ' field__input--invalid' : ''}`}
         aria-invalid={error ? true : undefined}
-        aria-describedby={errorId}
+        aria-describedby={describedBy(id, Boolean(error), hint)}
+        required={required}
         {...rest}
       >
         {children}
       </select>
+      {hint && (
+        <p className="field__hint" id={helpId}>
+          {hint}
+        </p>
+      )}
       {error && (
-        <p className="field__error" id={errorId} role="alert">
+        <p className="field__error" id={id ? `${id}-error` : undefined} role="alert">
           {error}
         </p>
       )}

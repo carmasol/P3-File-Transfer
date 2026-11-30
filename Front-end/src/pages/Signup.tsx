@@ -30,6 +30,8 @@ export function Signup() {
     if (!result.success) {
       const errors = toFieldErrors(result.error)
       setFieldErrors(errors)
+      const firstInvalid = (['email', 'password', 'confirm'] as const).find((field) => errors[field])
+      if (firstInvalid) document.getElementById(`signup-${firstInvalid}`)?.focus()
       if (!Object.keys(errors).length) {
         setError(result.error.issues[0]?.message ?? 'Formulaire invalide.')
       }
@@ -52,9 +54,9 @@ export function Signup() {
     <div className="app-gradient">
       <Header />
 
-      <main className="app-gradient__body">
-        <form className="card auth__card" onSubmit={handleSubmit} noValidate>
-          <h1 className="card__title">Créer un compte</h1>
+      <main className="app-gradient__body" id="contenu" tabIndex={-1}>
+        <form className="card auth__card" onSubmit={handleSubmit} noValidate aria-labelledby="signup-title">
+          <h1 className="card__title" id="signup-title">Créer un compte</h1>
 
           <Input
             id="signup-email"
@@ -76,6 +78,7 @@ export function Signup() {
             autoComplete="new-password"
             minLength={8}
             required
+            hint="8 caractères minimum."
             value={password}
             error={fieldErrors.password}
             onChange={(e) => setPassword(e.target.value)}

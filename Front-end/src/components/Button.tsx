@@ -21,6 +21,7 @@ export function Button({
   className = '',
   children,
   disabled,
+  onClick,
   ...rest
 }: ButtonProps) {
   const classes = [
@@ -37,11 +38,26 @@ export function Button({
     <button
       type="button"
       className={classes}
-      disabled={disabled || loading}
+      // Pendant un chargement, on garde le focus : `aria-disabled` au lieu de `disabled`.
+      disabled={disabled}
+      aria-busy={loading || undefined}
+      aria-disabled={loading && !disabled ? true : undefined}
+      onClick={(event) => {
+        if (loading) {
+          event.preventDefault()
+          return
+        }
+        onClick?.(event)
+      }}
       {...rest}
     >
       {loading ? <span className="btn__spinner" aria-hidden /> : icon}
-      {children && <span>{children}</span>}
+      {children && (
+        <span>
+          {children}
+          {loading && <span className="sr-only"> — chargement en cours</span>}
+        </span>
+      )}
     </button>
   )
 }

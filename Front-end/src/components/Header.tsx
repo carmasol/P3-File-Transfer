@@ -7,11 +7,13 @@ import './header.css'
 type HeaderProps = {
   /** Menu hamburger affiché sur mobile (espace privé) */
   onMenu?: () => void
+  /** État d'ouverture du menu, pour `aria-expanded` */
+  menuOpen?: boolean
   /** Masque le bouton d'action (utilisé sur les sous-vues mobiles) */
   hideAction?: boolean
 }
 
-export function Header({ onMenu, hideAction = false }: HeaderProps) {
+export function Header({ onMenu, menuOpen = false, hideAction = false }: HeaderProps) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
@@ -28,6 +30,8 @@ export function Header({ onMenu, hideAction = false }: HeaderProps) {
             type="button"
             className="header__burger"
             aria-label="Ouvrir le menu"
+            aria-expanded={menuOpen}
+            aria-controls="site-menu"
             onClick={onMenu}
           >
             <MenuIcon size={20} />

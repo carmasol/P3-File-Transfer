@@ -20,7 +20,7 @@
 
 .callout--warning {
   background: var(--color-warning-soft);
-  color: #c97a1e;
+  color: var(--color-warning);
 }
 
 .callout--error {
