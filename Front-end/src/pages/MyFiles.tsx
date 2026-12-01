@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
+import { Callout } from '../components/Callout'
 import { Tabs } from '../components/Tabs'
 import type { FileFilter } from '../components/Tabs'
 import {
@@ -15,7 +16,7 @@ import {
 import { deleteFile, listFiles } from '../api/files'
 import type { ShareFile } from '../api/types'
 import { useAuth } from '../context/useAuth'
-import { formatBytes, formatExpiry, truncateMiddle } from '../lib/format'
+import { formatBytes, formatDate, truncateMiddle } from '../lib/format'
 import './myfiles.css'
 
 export function MyFiles() {
@@ -25,6 +26,7 @@ export function MyFiles() {
   const [files, setFiles] = useState<ShareFile[]>([])
   const [filter, setFilter] = useState<FileFilter>('all')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (!loading && !user) {
@@ -35,9 +37,19 @@ export function MyFiles() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    listFiles(user.id).then((data) => {
-      if (!cancelled) setFiles(data)
-    })
+    listFiles(user.id)
+      .then((data) => {
+        if (!cancelled) setFiles(data)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Impossible de charger vos fichiers.',
+          )
+        }
+      })
     return () => {
       cancelled = true
     }
@@ -52,8 +64,15 @@ export function MyFiles() {
   })
 
   const handleDelete = async (file: ShareFile) => {
-    await deleteFile(user.id, file.id)
-    setFiles((current) => current.filter((f) => f.id !== file.id))
+    setError('')
+    try {
+      await deleteFile(user.id, file.id)
+      setFiles((current) => current.filter((f) => f.id !== file.id))
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Suppression impossible.',
+      )
+    }
   }
 
   const handleDownload = (file: ShareFile) => {
@@ -132,6 +151,8 @@ export function MyFiles() {
 
           <Tabs value={filter} onChange={setFilter} />
 
+          {error && <Callout tone="error">{error}</Callout>}
+
           {visible.length === 0 ? (
             <div className="files__empty">
               <CloudUploadIcon size={28} />
@@ -152,34 +173,38 @@ export function MyFiles() {
                       {truncateMiddle(file.name, 40)}
                     </span>
                     <span className="filerow__sub">
-                      {formatBytes(file.sizeBytes)} · {formatExpiry(file.expiresAt)}
+                      {formatBytes(file.sizeBytes)} · Envoyé le{' '}
+                      {formatDate(file.uploadedAt)} · Expire le{' '}
+                      {formatDate(file.expiresAt)}
                     </span>
                   </span>
 
-                  {file.status === 'expired' ? (
-                    <span className="filerow__expired-note">
-                      Jeter le fichier, il n'est plus stocké chez nous.
-                    </span>
-                  ) : (
-                    <span className="filerow__actions">
+                  <span
+                    className={`filerow__status filerow__status--${file.status}`}
+                  >
+                    {file.status === 'expired' ? 'Expiré' : 'Valide'}
+                  </span>
+
+                  <span className="filerow__actions">
+                    {file.status === 'active' && (
                       <button
                         type="button"
                         className="filerow__action"
-                        aria-label="Télécharger"
+                        aria-label={`Télécharger ${file.name}`}
                         onClick={() => handleDownload(file)}
                       >
                         <DownloadIcon size={15} />
                       </button>
-                      <button
-                        type="button"
-                        className="filerow__action filerow__action--danger"
-                        aria-label="Supprimer"
-                        onClick={() => handleDelete(file)}
-                      >
-                        <TrashIcon size={15} />
-                      </button>
-                    </span>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      className="filerow__action filerow__action--danger"
+                      aria-label={`Supprimer ${file.name}`}
+                      onClick={() => handleDelete(file)}
+                    >
+                      <TrashIcon size={15} />
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>

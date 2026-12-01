@@ -271,13 +271,27 @@
 .filerow__sub {
   font-size: var(--text-xs);
   color: var(--color-muted);
+  line-height: 1.45;
 }
 
-.filerow__expired-note {
+.filerow__status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
   font-size: var(--text-xs);
-  color: var(--color-muted);
-  text-align: right;
-  max-width: 180px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filerow__status--active {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.filerow__status--expired {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .filerow__actions {

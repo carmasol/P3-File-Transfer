@@ -12,6 +12,17 @@ export function formatBytes(bytes: number): string {
   return `${rounded.toLocaleString('fr-FR')} ${units[index]}`
 }
 
+/** Date courte au format français : 30/11/2026. */
+export function formatDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date)
+}
+
 export function formatExpiry(expiresAt: string): string {
   const diff = new Date(expiresAt).getTime() - Date.now()
   if (diff <= 0) return 'Expiré'
