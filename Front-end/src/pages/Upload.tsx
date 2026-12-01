@@ -183,8 +183,6 @@ export function Upload() {
                   onDrop={onDrop}
                   role="button"
                   tabIndex={0}
-                  aria-label="Choisir un fichier à téléverser"
-                  aria-describedby="upload-dropzone-help"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
@@ -192,9 +190,9 @@ export function Upload() {
                     }
                   }}
                 >
-                  <CloudUploadIcon size={22} />
+                  <CloudUploadIcon size={22} aria-hidden />
                   <span>Choisir un fichier</span>
-                  <small id="upload-dropzone-help">ou glisse-le ici — max 1 Go</small>
+                  <small>ou glisse-le ici — max 1 Go</small>
                 </div>
               )}
 

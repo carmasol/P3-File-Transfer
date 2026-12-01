@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:test": "vite --mode test --port 4173 --strictPort",
+    "cy:open": "cypress open",
+    "cy:run": "cypress run",
+    "test:e2e": "start-server-and-test dev:test http://localhost:4173 cy:run"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,7 +24,10 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "axe-core": "^4.14.1",
+    "cypress": "^16.4.0",
     "oxlint": "^1.90.0",
+    "start-server-and-test": "^3.0.13",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }

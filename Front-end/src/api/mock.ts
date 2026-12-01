@@ -52,22 +52,37 @@ function isExpired(file: MockFile): boolean {
   return new Date(file.expiresAt).getTime() < Date.now()
 }
 
+/**
+ * Jetons fixes des fichiers de démonstration : ils permettent aux tests
+ * end-to-end de cibler un fichier précis dans la session mock en cours.
+ */
+export const DEMO_TOKENS = {
+  activeJpg: 'demo-active-jpg',
+  activeMp3: 'demo-active-mp3',
+  expiredMp4: 'demo-expired-mp4',
+} as const
+
 /** Crée quelques fichiers de démonstration pour un nouvel utilisateur. */
 function seedFiles(userId: string): void {
-  const samples: Array<Pick<MockFile, 'name' | 'mimeType' | 'sizeBytes' | 'expiresAt'>> = [
+  const samples: Array<
+    Pick<MockFile, 'shareToken' | 'name' | 'mimeType' | 'sizeBytes' | 'expiresAt'>
+  > = [
     {
+      shareToken: DEMO_TOKENS.activeJpg,
       name: 'IMG_9210_123123123123123221.jpg',
       mimeType: 'image/jpeg',
       sizeBytes: 2.6 * 1024 * 1024,
       expiresAt: addDays(3),
     },
     {
+      shareToken: DEMO_TOKENS.activeMp3,
       name: 'tempus.mp3',
       mimeType: 'audio/mpeg',
       sizeBytes: 3.1 * 1024 * 1024,
       expiresAt: addDays(7),
     },
     {
+      shareToken: DEMO_TOKENS.expiredMp4,
       name: 'vacances_amsterdam.mp4',
       mimeType: 'video/mp4',
       sizeBytes: 84.2 * 1024 * 1024,
@@ -76,10 +91,9 @@ function seedFiles(userId: string): void {
   ]
 
   for (const sample of samples) {
-    const shareToken = newToken()
+    const { shareToken } = sample
     files.set(shareToken, {
       id: uuid(),
-      shareToken,
       ...sample,
       uploadedAt: new Date().toISOString(),
       status: 'active',

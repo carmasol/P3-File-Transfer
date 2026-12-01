@@ -57,7 +57,11 @@ export function MyFiles() {
     if (!drawerOpen) return
     closeRef.current?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false)
+      if (event.key === 'Escape') {
+        setDrawerOpen(false)
+        // Rend le focus au déclencheur (WCAG 2.4.3).
+        burgerRef.current?.focus()
+      }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)

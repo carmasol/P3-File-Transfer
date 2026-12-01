@@ -40,7 +40,12 @@ Cible : **WCAG 2.2 niveau AA** et **RGAA 4.1**.
 ```bash
 npm run lint   # inclut jsx-a11y (oxlint)
 npm run build
+npm run test:e2e   # Cypress + axe-core (mock, sans back-end)
 ```
+
+Les tests automatisés couvrent l'authentification, le partage de fichiers,
+la gestion des fichiers et l'accessibilité (`cypress/e2e/a11y.cy.ts`) :
+axe-core échoue sur toute violation `serious` ou `critical`.
 
 Test manuel recommandé :
 1. Navigation **clavier seule** (Tab / Shift+Tab / Entrée / Espace / Échap).
