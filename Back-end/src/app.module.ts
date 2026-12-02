@@ -3,6 +3,7 @@ import { APP_PIPE } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { AuthenticationModule, type Duration } from '@nestjs/authentication';
+import { ScheduleModule } from '@nestjs/schedule';
 import { StorageModule } from '@nestjs/storage';
 import { createObserveModule } from '@nestjs/observe';
 
@@ -53,6 +54,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       inject: [ConfigService],
       useFactory: createStorageOptions,
     }),
+
+    // Tâches planifiées (purge des fichiers expirés).
+    ScheduleModule.forRoot(),
 
     // Connexion Prisma / PostgreSQL
     PrismaModule,

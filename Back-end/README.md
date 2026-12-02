@@ -73,6 +73,12 @@ leur hash. Les fichiers restent privés dans MinIO : ils sont servis par l'API,
 qui vérifie le mot de passe, l'expiration et journalise chaque téléchargement
 (IP anonymisée).
 
+Règles d'upload : 1 Go maximum, expiration 1 à 7 jours (7 par défaut), mot de
+passe optionnel de 6 caractères minimum. Les extensions suivantes sont
+refusées : `.exe`, `.bat`, `.cmd`, `.com`, `.msi`, `.scr`, `.pif`, `.vbs`,
+`.ps1`, `.jar`. Un passage horaire supprime automatiquement de MinIO et de la
+base les fichiers arrivés à expiration (`@nestjs/schedule`).
+
 ## Project setup
 
 ```bash
