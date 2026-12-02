@@ -57,7 +57,16 @@ export async function requestBlob(path: string, options: RequestInit = {}): Prom
     },
   })
   if (!response.ok) {
-    throw new ApiError(response.status, 'Téléchargement impossible')
+    let message = 'Téléchargement impossible'
+    try {
+      const data = (await response.json()) as { message?: string | string[] }
+      if (data.message) {
+        message = Array.isArray(data.message) ? data.message.join(', ') : data.message
+      }
+    } catch {
+      /* réponse non JSON */
+    }
+    throw new ApiError(response.status, message)
   }
   return response.blob()
 }
