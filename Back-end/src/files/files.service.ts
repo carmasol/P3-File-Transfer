@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+    BadRequestException,
     GoneException,
     Injectable,
     Logger,
     NotFoundException,
+    ServiceUnavailableException,
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -28,6 +30,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { anonymizeIp } from './ip.util';
 import { ShareTokenService } from './share-token.service';
 import {
+    forbiddenExtensionsMessage,
+    isForbiddenFileName,
     parseExpiryDays,
     parsePassword,
     restoreOriginalName,
@@ -65,6 +69,7 @@ export interface ShareFileDto {
 /** Métadonnées publiques d'un fichier partagé. */
 export interface ShareInfoDto {
     name: string;
+    mimeType: string;
     sizeBytes: number;
     expiresAt: string;
     expired: boolean;
@@ -100,6 +105,12 @@ export class FilesService {
         fields: UploadFields | undefined,
     ): Promise<UploadResultDto> {
         try {
+            // Défense en profondeur : le fileFilter du contrôleur refuse déjà
+            // ces fichiers avant l'écriture sur le disque.
+            if (isForbiddenFileName(file.originalname)) {
+                throw new BadRequestException(forbiddenExtensionsMessage());
+            }
+
             const expiresInDays = parseExpiryDays(fields?.expiresInDays);
             const password = parsePassword(fields?.password);
 
@@ -166,13 +177,18 @@ export class FilesService {
             throw new NotFoundException('Fichier introuvable.');
         }
 
-        await this.disk.delete(file.storageKey).catch((error: unknown) => {
-            // On supprime quand même la ligne : l'utilisateur ne doit plus
-            // voir le fichier, et un objet orphelin se nettoie à part.
-            this.logger.warn(
+        try {
+            await this.disk.delete(file.storageKey);
+        } catch (error) {
+            // US06 : suppression physique obligatoire avant les métadonnées.
+            // Si le stockage échoue, on conserve la ligne pour pouvoir réessayer.
+            this.logger.error(
                 `Suppression MinIO impossible pour ${file.storageKey} : ${String(error)}`,
             );
-        });
+            throw new ServiceUnavailableException(
+                'Suppression impossible pour le moment. Réessayez plus tard.',
+            );
+        }
 
         await this.prisma.file.delete({ where: { id: file.id } });
     }
@@ -184,6 +200,7 @@ export class FilesService {
 
         return {
             name: file.originalName,
+            mimeType: file.mimeType,
             sizeBytes: Number(file.sizeBytes),
             expiresAt: file.expiresAt.toISOString(),
             expired,

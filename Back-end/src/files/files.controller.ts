@@ -30,6 +30,10 @@ import type {
     UploadResultDto,
 } from './files.service';
 import { clientContentType, MAX_FILE_SIZE } from './upload-rules';
+import {
+    forbiddenExtensionsMessage,
+    isForbiddenFileName,
+} from './upload-rules';
 
 @Controller('files')
 export class FilesController {
@@ -51,6 +55,19 @@ export class FilesController {
                     clientContentType(file.mimetype),
             }),
             limits: { fileSize: MAX_FILE_SIZE, files: 1 },
+            // Refus avant écriture : rien n'est stocké sur MinIO.
+            fileFilter: (_req, file, callback) => {
+                if (isForbiddenFileName(file.originalname)) {
+                    callback(
+                        new BadRequestException(
+                            forbiddenExtensionsMessage(),
+                        ),
+                        false,
+                    );
+                    return;
+                }
+                callback(null, true);
+            },
         }),
     )
     upload(

@@ -42,6 +42,7 @@ model File {
   downloads DownloadHistory[]
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 // =====================================
