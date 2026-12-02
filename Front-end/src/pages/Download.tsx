@@ -11,7 +11,7 @@ import {
 } from '../components/icons'
 import { downloadSharedFile, getShareInfo } from '../api/files'
 import type { ShareInfo } from '../api/types'
-import { formatBytes, formatExpiry } from '../lib/format'
+import { formatBytes, formatDate, formatExpiry } from '../lib/format'
 import './download.css'
 
 type Phase = 'loading' | 'ready' | 'expired' | 'notfound'
@@ -115,7 +115,7 @@ export function Download() {
                     <span aria-hidden="true">{info.name}</span>
                   </span>
                   <span className="download__file-size">
-                    {formatBytes(info.sizeBytes)}
+                    {info.mimeType} · {formatBytes(info.sizeBytes)}
                   </span>
                 </span>
               </div>
@@ -126,7 +126,10 @@ export function Download() {
                 </Callout>
               ) : (
                 <>
-                  <Callout tone="info">{formatExpiry(info.expiresAt)}</Callout>
+                  <Callout tone="info">
+                    Expire le {formatDate(info.expiresAt)} (
+                    {formatExpiry(info.expiresAt).toLowerCase()})
+                  </Callout>
 
                   {info.requiresPassword && (
                     <Input

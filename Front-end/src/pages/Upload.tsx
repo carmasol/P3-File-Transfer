@@ -20,8 +20,30 @@ const MAX_SIZE = 1024 * 1024 * 1024 // 1 Go
 const EXPIRY_OPTIONS = [
   { value: '1', label: 'Une journée' },
   { value: '7', label: 'Une semaine' },
-  { value: '30', label: 'Un mois' },
 ]
+
+const MIN_PASSWORD_LENGTH = 6
+
+/** Même politique que le back-end (Back-end/src/files/upload-rules.ts). */
+const FORBIDDEN_EXTENSIONS = [
+  '.exe',
+  '.bat',
+  '.cmd',
+  '.com',
+  '.msi',
+  '.scr',
+  '.pif',
+  '.vbs',
+  '.ps1',
+  '.jar',
+]
+
+const FORBIDDEN_EXTENSIONS_MESSAGE = `Les fichiers ${FORBIDDEN_EXTENSIONS.join(', ')} ne sont pas autorisés.`
+
+function isForbiddenFile(name: string): boolean {
+  const normalized = name.trim().replace(/[.\s]+$/u, '').toLowerCase()
+  return FORBIDDEN_EXTENSIONS.some((extension) => normalized.endsWith(extension))
+}
 
 type Stage = 'idle' | 'uploading' | 'success'
 
@@ -31,6 +53,7 @@ export function Upload() {
 
   const [file, setFile] = useState<File | null>(null)
   const [password, setPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [expiresInDays, setExpiresInDays] = useState('7')
   const [stage, setStage] = useState<Stage>('idle')
   const [shareUrl, setShareUrl] = useState('')
@@ -44,8 +67,16 @@ export function Upload() {
 
   const pickFile = (selected: File | undefined) => {
     setError('')
+    setPasswordError('')
     setStage('idle')
     setCopied(false)
+
+    if (selected && isForbiddenFile(selected.name)) {
+      setError(FORBIDDEN_EXTENSIONS_MESSAGE)
+      setFile(null)
+      return
+    }
+
     setFile(selected ?? null)
   }
 
@@ -60,7 +91,17 @@ export function Upload() {
   }
 
   const handleSubmit = async () => {
-    if (!file || tooLarge) return
+    if (!file || tooLarge || isForbiddenFile(file.name)) return
+
+    // US01 : mot de passe optionnel, mais 6 caractères minimum s'il est renseigné.
+    if (password && password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(
+        `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
+      )
+      return
+    }
+    setPasswordError('')
+
     setStage('uploading')
     setError('')
     try {
@@ -183,8 +224,6 @@ export function Upload() {
                   onDrop={onDrop}
                   role="button"
                   tabIndex={0}
-                  aria-label="Choisir un fichier à téléverser"
-                  aria-describedby="upload-dropzone-help"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
@@ -192,9 +231,9 @@ export function Upload() {
                     }
                   }}
                 >
-                  <CloudUploadIcon size={22} />
+                  <CloudUploadIcon size={22} aria-hidden />
                   <span>Choisir un fichier</span>
-                  <small id="upload-dropzone-help">ou glisse-le ici — max 1 Go</small>
+                  <small>ou glisse-le ici — max 1 Go · exécutables refusés</small>
                 </div>
               )}
 
@@ -204,11 +243,17 @@ export function Upload() {
                 id="upload-password"
                 label="Mot de passe"
                 type="password"
-                placeholder="Optionnel"
+                placeholder="Optionnel — 6 caractères minimum"
                 hint="Laissez vide pour un lien de téléchargement public."
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                error={passwordError}
+                minLength={MIN_PASSWORD_LENGTH}
+                maxLength={128}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  if (passwordError) setPasswordError('')
+                }}
               />
 
               <Select

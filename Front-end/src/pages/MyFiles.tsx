@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
+import { Callout } from '../components/Callout'
 import { Tabs } from '../components/Tabs'
 import type { FileFilter } from '../components/Tabs'
 import {
@@ -15,7 +16,7 @@ import {
 import { deleteFile, listFiles } from '../api/files'
 import type { ShareFile } from '../api/types'
 import { useAuth } from '../context/useAuth'
-import { formatBytes, formatExpiry, truncateMiddle } from '../lib/format'
+import { formatBytes, formatDate, truncateMiddle } from '../lib/format'
 import './myfiles.css'
 
 export function MyFiles() {
@@ -27,6 +28,7 @@ export function MyFiles() {
   const [filter, setFilter] = useState<FileFilter>('all')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
 
   const burgerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -44,6 +46,13 @@ export function MyFiles() {
       .then((data) => {
         if (!cancelled) setFiles(data)
       })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : 'Impossible de charger vos fichiers.',
+          )
+        }
+      })
       .finally(() => {
         if (!cancelled) setFilesLoading(false)
       })
@@ -57,7 +66,11 @@ export function MyFiles() {
     if (!drawerOpen) return
     closeRef.current?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false)
+      if (event.key === 'Escape') {
+        setDrawerOpen(false)
+        // Rend le focus au déclencheur (WCAG 2.4.3).
+        burgerRef.current?.focus()
+      }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -89,9 +102,16 @@ export function MyFiles() {
   })
 
   const handleDelete = async (file: ShareFile) => {
-    await deleteFile(user.id, file.id)
-    setFiles((current) => current.filter((f) => f.id !== file.id))
-    setNotice(`Le fichier ${file.name} a été supprimé.`)
+    setError('')
+    try {
+      await deleteFile(user.id, file.id)
+      setFiles((current) => current.filter((f) => f.id !== file.id))
+      setNotice(`Le fichier ${file.name} a été supprimé.`)
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'La suppression a échoué.',
+      )
+    }
   }
 
   const handleDownload = (file: ShareFile) => {
@@ -182,6 +202,8 @@ export function MyFiles() {
 
           <Tabs value={filter} onChange={setFilter} />
 
+          {error && <Callout tone="error">{error}</Callout>}
+
           <div aria-live="polite" role="status" className="sr-only">
             {notice}
           </div>
@@ -212,34 +234,38 @@ export function MyFiles() {
                       <span aria-hidden="true">{truncateMiddle(file.name, 40)}</span>
                     </span>
                     <span className="filerow__sub">
-                      {formatBytes(file.sizeBytes)} · {formatExpiry(file.expiresAt)}
+                      {formatBytes(file.sizeBytes)} · Envoyé le{' '}
+                      {formatDate(file.uploadedAt)} · Expire le{' '}
+                      {formatDate(file.expiresAt)}
                     </span>
                   </span>
 
-                  {file.status === 'expired' ? (
-                    <span className="filerow__expired-note">
-                      Jeter le fichier, il n'est plus stocké chez nous.
-                    </span>
-                  ) : (
-                    <span className="filerow__actions">
-                      <button
-                        type="button"
-                        className="filerow__action"
-                        aria-label={`Télécharger ${file.name}`}
-                        onClick={() => handleDownload(file)}
-                      >
-                        <DownloadIcon size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="filerow__action filerow__action--danger"
-                        aria-label={`Supprimer ${file.name}`}
-                        onClick={() => handleDelete(file)}
-                      >
-                        <TrashIcon size={15} />
-                      </button>
-                    </span>
-                  )}
+                  <span className={`filerow__status filerow__status--${file.status}`}>
+                    {file.status === 'expired' ? 'Expiré' : 'Valide'}
+                  </span>
+
+                  <span className="filerow__actions">
+                    {file.status === 'active' && (
+                      <>
+                        <button
+                          type="button"
+                          className="filerow__action"
+                          aria-label={`Télécharger ${file.name}`}
+                          onClick={() => handleDownload(file)}
+                        >
+                          <DownloadIcon size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="filerow__action filerow__action--danger"
+                          aria-label={`Supprimer ${file.name}`}
+                          onClick={() => handleDelete(file)}
+                        >
+                          <TrashIcon size={15} />
+                        </button>
+                      </>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

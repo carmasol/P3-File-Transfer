@@ -225,6 +225,7 @@ export async function mockShareInfo(token: string): Promise<ShareInfo> {
   }
   return {
     name: file.name,
+    mimeType: file.mimeType,
     sizeBytes: file.sizeBytes,
     expiresAt: file.expiresAt,
     expired: isExpired(file),
