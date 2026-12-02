@@ -1,3 +1,7 @@
+/* ============================================================
+   Page d'accueil (héros + bouton nuage)
+   ============================================================ */
+
 .home {
   gap: var(--space-8);
 }
@@ -6,6 +10,7 @@
   max-width: 320px;
 }
 
+/* ---- Bouton nuage et halo décoratif ---- */
 .home__cloud {
   position: relative;
   display: inline-flex;
@@ -44,6 +49,7 @@
   position: relative;
 }
 
+/* ---- Desktop ---- */
 @media (min-width: 768px) {
   .home__cloud {
     width: 76px;

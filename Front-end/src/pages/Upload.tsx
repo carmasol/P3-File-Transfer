@@ -1,3 +1,14 @@
+/**
+ * Écran de téléversement (public).
+ *
+ * Responsabilités :
+ * - sélection du fichier (input ou glisser-déposer) et contrôles client ;
+ * - mot de passe optionnel et durée de conservation ;
+ * - appel API et affichage du lien de partage copiable.
+ *
+ * Les règles de sécurité (extensions interdites, 1 Go) reflètent celles du
+ * back-end : elles améliorent l'UX mais le serveur reste l'autorité.
+ */
 import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { Header } from '../components/Header'
@@ -15,13 +26,16 @@ import { useAuth } from '../context/useAuth'
 import { copyToClipboard, formatBytes, truncateMiddle } from '../lib/format'
 import './upload.css'
 
+/** Taille maximale acceptée côté client : 1 Go (identique au back-end). */
 const MAX_SIZE = 1024 * 1024 * 1024 // 1 Go
 
+/** Durées de conservation proposées dans le sélecteur. */
 const EXPIRY_OPTIONS = [
   { value: '1', label: 'Une journée' },
   { value: '7', label: 'Une semaine' },
 ]
 
+/** Longueur minimale si un mot de passe est renseigné (US01). */
 const MIN_PASSWORD_LENGTH = 6
 
 /** Même politique que le back-end (Back-end/src/files/upload-rules.ts). */
@@ -38,15 +52,23 @@ const FORBIDDEN_EXTENSIONS = [
   '.jar',
 ]
 
+/** Message listant les extensions refusées (construit une seule fois). */
 const FORBIDDEN_EXTENSIONS_MESSAGE = `Les fichiers ${FORBIDDEN_EXTENSIONS.join(', ')} ne sont pas autorisés.`
 
+/**
+ * Détecte une extension interdite en normalisant le nom :
+ * casse, espaces et points finaux sont ignorés pour contrer les contournements
+ * du type `script.exe.` ou `facture.PDF.EXE`.
+ */
 function isForbiddenFile(name: string): boolean {
   const normalized = name.trim().replace(/[.\s]+$/u, '').toLowerCase()
   return FORBIDDEN_EXTENSIONS.some((extension) => normalized.endsWith(extension))
 }
 
+/** Étapes du parcours : saisie, envoi réseau, écran de succès. */
 type Stage = 'idle' | 'uploading' | 'success'
 
+/** Page de dépôt de fichier et de génération du lien de partage. */
 export function Upload() {
   const { user } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -61,10 +83,15 @@ export function Upload() {
   const [copied, setCopied] = useState(false)
   const [dragOver, setDragOver] = useState(false)
 
+  // Dérivés du fichier courant, recalculés à chaque rendu.
   const tooLarge = file !== null && file.size > MAX_SIZE
   const expiryLabel =
     EXPIRY_OPTIONS.find((o) => o.value === expiresInDays)?.label ?? 'une semaine'
 
+  /**
+   * Prend en charge un fichier (input ou drop) après filtrage.
+   * Un fichier interdit est refusé et l'erreur remplace toute sélection.
+   */
   const pickFile = (selected: File | undefined) => {
     setError('')
     setPasswordError('')
@@ -84,13 +111,16 @@ export function Upload() {
     pickFile(event.target.files?.[0])
   }
 
+  /** Drag & drop : le premier fichier déposé remplace la sélection courante. */
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragOver(false)
     pickFile(event.dataTransfer.files?.[0])
   }
 
+  /** Valide puis envoie le fichier ; bascule en écran de succès si accepté. */
   const handleSubmit = async () => {
+    // Garde-fou : ne rien envoyer sans fichier valide.
     if (!file || tooLarge || isForbiddenFile(file.name)) return
 
     // US01 : mot de passe optionnel, mais 6 caractères minimum s'il est renseigné.
@@ -98,6 +128,8 @@ export function Upload() {
       setPasswordError(
         `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
       )
+      // Ramène le focus sur le champ invalide (WCAG 3.3.1 / RGAA 11.10).
+      document.getElementById('upload-password')?.focus()
       return
     }
     setPasswordError('')
@@ -105,6 +137,7 @@ export function Upload() {
     setStage('uploading')
     setError('')
     try {
+      // `password: password || undefined` : un champ vide = partage public.
       const result = await uploadFile(user?.id ?? null, file, {
         password: password || undefined,
         expiresInDays: Number(expiresInDays),
@@ -112,11 +145,13 @@ export function Upload() {
       setShareUrl(result.shareUrl)
       setStage('success')
     } catch (err) {
+      // On revient en saisie en conservant le fichier pour réessayer.
       setStage('idle')
       setError(err instanceof Error ? err.message : 'Une erreur est survenue.')
     }
   }
 
+  /** Copie le lien et affiche une confirmation temporaire (2 s). */
   const handleCopy = async () => {
     const ok = await copyToClipboard(shareUrl)
     if (ok) {

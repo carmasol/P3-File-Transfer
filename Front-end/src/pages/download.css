@@ -1,3 +1,7 @@
+/* ============================================================
+   Page de téléchargement d'un partage
+   ============================================================ */
+
 .download__card {
   max-width: 460px;
 }
@@ -8,6 +12,7 @@
   color: var(--color-muted);
 }
 
+/* ---- Métadonnées du fichier ---- */
 .download__file {
   display: flex;
   align-items: center;
@@ -43,6 +48,7 @@
   color: var(--color-muted);
 }
 
+/* ---- Desktop ---- */
 @media (min-width: 768px) {
   .download__card {
     max-width: 500px;

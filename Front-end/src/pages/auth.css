@@ -1,7 +1,12 @@
+/* ============================================================
+   Écrans d'authentification (connexion / inscription)
+   ============================================================ */
+
 .auth__card {
   max-width: 440px;
 }
 
+/* ---- Pied de carte : lien au-dessus du bouton ---- */
 .auth__footer {
   display: flex;
   flex-direction: column;

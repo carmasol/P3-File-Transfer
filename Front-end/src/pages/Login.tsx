@@ -1,3 +1,10 @@
+/**
+ * Écran de connexion.
+ *
+ * La validation est faite côté client avec le même schéma Zod que le
+ * back-end ; les erreurs sont associées aux champs et le focus est déplacé
+ * sur le premier champ invalide (WCAG 3.3.1).
+ */
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,6 +17,7 @@ import { loginSchema, toFieldErrors } from '../lib/schemas/auth'
 import type { FieldErrors } from '../lib/schemas/auth'
 import './auth.css'
 
+/** Formulaire de connexion contrôlé. */
 export function Login() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
@@ -29,6 +37,7 @@ export function Login() {
     if (!result.success) {
       const errors = toFieldErrors(result.error)
       setFieldErrors(errors)
+      // Amène l'utilisateur directement sur le champ à corriger.
       const firstInvalid = (['email', 'password'] as const).find((field) => errors[field])
       if (firstInvalid) document.getElementById(`login-${firstInvalid}`)?.focus()
       if (!Object.keys(errors).length) {
@@ -40,11 +49,13 @@ export function Login() {
 
     setBusy(true)
     try {
+      // `signIn` persiste le jeton et met à jour l'utilisateur global.
       await signIn(result.data.email, result.data.password)
       navigate('/mes-fichiers')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connexion impossible.')
     } finally {
+      // Toujours relâcher l'état de chargement, même en cas d'échec.
       setBusy(false)
     }
   }

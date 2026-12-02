@@ -15,6 +15,7 @@ type MockFile = ShareFile & {
   content: string
 }
 
+// État en mémoire (perdu au rechargement, sauf l'identifiant de session).
 const users = new Map<string, { id: string; email: string; password: string; name: string }>()
 const tokens = new Map<string, string>() // token de session -> userId
 const files = new Map<string, MockFile>() // shareToken -> fichier
@@ -99,6 +100,7 @@ function toShareFile(file: MockFile): ShareFile {
 /* Auth                                                                */
 /* ------------------------------------------------------------------ */
 
+/** Simule une connexion (identifiants stockés en mémoire uniquement). */
 export async function mockLogin(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
   const normalizedEmail = emailSchema.safeParse(email)
@@ -115,6 +117,10 @@ export async function mockLogin(email: string, password: string): Promise<{ toke
   return { token, user: { id: user.id, email: user.email, name: user.name } }
 }
 
+/**
+ * Simule une inscription et pré-remplit « Mon espace » avec quelques
+ * fichiers de démonstration (dont un expiré).
+ */
 export async function mockRegister(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
   const parsedEmail = emailSchema.safeParse(email)
@@ -141,6 +147,7 @@ export async function mockRegister(email: string, password: string): Promise<{ t
   return { token, user: { id, email: normalizedEmail, name } }
 }
 
+/** Restaure l'utilisateur mock à partir de la session locale. */
 export async function mockCurrentUser(): Promise<User | null> {
   await delay(150)
   const userId = restoreSession()
@@ -150,6 +157,7 @@ export async function mockCurrentUser(): Promise<User | null> {
   return { id: user.id, email: user.email, name: user.name }
 }
 
+/** Supprime la session mock (le jeton JWT réel n'existe pas en mock). */
 export function mockLogout(): void {
   saveSession(null)
 }
@@ -160,6 +168,10 @@ export function mockLogout(): void {
 
 const SAMPLE_CONTENT = 'Contenu de démonstration — DataShare (mode mock).'
 
+/**
+ * Simule un téléversement : applique la même limite de 1 Go que le back-end
+ * et enregistre le fichier en mémoire.
+ */
 export async function mockUpload(
   userId: string | null,
   file: File,
@@ -192,6 +204,10 @@ export async function mockUpload(
   return { shareToken, shareUrl: `${window.location.origin}/share/${shareToken}`, expiresAt }
 }
 
+/**
+ * Simule la liste des fichiers d'un utilisateur, triée du plus récent au
+ * plus ancien et avec un statut recalculé à la volée.
+ */
 export async function mockListFiles(userId: string | null): Promise<ShareFile[]> {
   await delay(300)
   if (!userId) return []
@@ -203,6 +219,7 @@ export async function mockListFiles(userId: string | null): Promise<ShareFile[]>
     .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
 }
 
+/** Simule la suppression d'un fichier appartenant à l'utilisateur. */
 export async function mockDeleteFile(userId: string | null, fileId: string): Promise<void> {
   await delay(300)
   if (!userId) return
@@ -217,6 +234,7 @@ export async function mockDeleteFile(userId: string | null, fileId: string): Pro
   }
 }
 
+/** Simule les métadonnées publiques d'un partage (ou une 404 déguisée). */
 export async function mockShareInfo(token: string): Promise<ShareInfo> {
   await delay(300)
   const file = files.get(token)
@@ -233,6 +251,10 @@ export async function mockShareInfo(token: string): Promise<ShareInfo> {
   }
 }
 
+/**
+ * Simule un téléchargement : vérifie l'expiration puis le mot de passe avant
+ * de renvoyer un blob texte.
+ */
 export async function mockDownload(token: string, password?: string): Promise<Blob> {
   await delay(500)
   const file = files.get(token)

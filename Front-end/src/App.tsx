@@ -1,3 +1,9 @@
+/**
+ * Racine de l'application : providers globaux et table de routage.
+ *
+ * Les pages publiques (accueil, upload, login, signup, partage) sont
+ * accessibles sans compte ; `/mes-fichiers` est protégé côté page.
+ */
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { Home } from './pages/Home'
@@ -8,6 +14,7 @@ import { Signup } from './pages/Signup'
 import { MyFiles } from './pages/MyFiles'
 import { useDocumentTitle } from './lib/useDocumentTitle'
 
+/** Titre de document associé à chaque route publique (WCAG 2.4.2). */
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Partager un fichier',
   '/upload': 'Ajouter un fichier',
@@ -16,6 +23,12 @@ const PAGE_TITLES: Record<string, string> = {
   '/mes-fichiers': 'Mes fichiers',
 }
 
+/**
+ * Synchronise le titre du document avec la route courante.
+ *
+ * Le partage (`/share/:token`) a un titre générique : le nom du fichier
+ * n'est connu qu'après l'appel API.
+ */
 function RouteTitle() {
   const { pathname } = useLocation()
   const title = pathname.startsWith('/share/')
@@ -25,6 +38,7 @@ function RouteTitle() {
   return null
 }
 
+/** Assemble les providers et déclare toutes les routes de l'application. */
 export default function App() {
   return (
     <AuthProvider>
@@ -46,7 +60,12 @@ export default function App() {
   )
 }
 
-/** Remonte la page à chaque changement de token de partage. */
+/**
+ * Enveloppe la page de téléchargement en la remontant quand le token change.
+ *
+ * Le `key` force la réinitialisation de l'état local (chargement, mot de
+ * passe, erreurs) lorsqu'on passe d'un partage à un autre.
+ */
 function DownloadRoute() {
   const { token = '' } = useParams<{ token: string }>()
   return <Download key={token} />

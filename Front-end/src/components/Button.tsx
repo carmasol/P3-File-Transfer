@@ -1,3 +1,10 @@
+/**
+ * Bouton réutilisable (variantes, tailles, état de chargement).
+ *
+ * Pendant un chargement, le bouton conserve le focus : on utilise
+ * `aria-disabled` plutôt que `disabled`, et `aria-busy` pour les lecteurs
+ * d'écran (WCAG 4.1.3).
+ */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import './button.css'
 
@@ -12,6 +19,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean
 }
 
+/** Rendu d'un bouton `<button type="button">` avec icône optionnelle. */
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -43,6 +51,8 @@ export function Button({
       aria-busy={loading || undefined}
       aria-disabled={loading && !disabled ? true : undefined}
       onClick={(event) => {
+        // Un clic pendant le chargement est ignoré sans désactiver le bouton
+        // (le focus et l'annonce `aria-busy` restent actifs).
         if (loading) {
           event.preventDefault()
           return

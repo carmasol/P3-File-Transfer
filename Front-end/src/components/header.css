@@ -1,3 +1,7 @@
+/* ============================================================
+   En-tête public (logo, utilisateur, connexion)
+   ============================================================ */
+
 .header {
   padding: var(--space-4) var(--space-5);
 }
@@ -53,6 +57,7 @@
   white-space: nowrap;
 }
 
+/* ---- Desktop ---- */
 @media (min-width: 768px) {
   .header {
     padding: var(--space-5) var(--space-8);

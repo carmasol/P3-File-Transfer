@@ -1,3 +1,7 @@
+/* ============================================================
+   Filtres de fichiers (groupe de boutons à bascule)
+   ============================================================ */
+
 .tabs {
   display: inline-flex;
   gap: var(--space-2);

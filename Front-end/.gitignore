@@ -27,3 +27,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Cypress (artefacts générés)
+cypress/screenshots
+cypress/videos
+cypress/downloads
+cypress/results

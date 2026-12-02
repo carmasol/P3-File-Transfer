@@ -1,3 +1,12 @@
+/**
+ * Espace personnel « Mes fichiers ».
+ *
+ * Gère :
+ * - la redirection vers /login en l'absence de session ;
+ * - le chargement et le filtrage de la liste ;
+ * - la suppression (optimiste côté état, confirmée par l'API) ;
+ * - le tiroir de navigation mobile avec gestion du focus (WCAG 2.4.3).
+ */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
@@ -19,10 +28,12 @@ import { useAuth } from '../context/useAuth'
 import { formatBytes, formatDate, truncateMiddle } from '../lib/format'
 import './myfiles.css'
 
+/** Liste complète renvoyée par l'API ; le filtre est appliqué à l'affichage. */
 export function MyFiles() {
   const { user, loading, signOut } = useAuth()
   const navigate = useNavigate()
 
+  // État de l'écran : données, filtre, tiroir et messages.
   const [files, setFiles] = useState<ShareFile[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
   const [filter, setFilter] = useState<FileFilter>('all')
@@ -33,12 +44,14 @@ export function MyFiles() {
   const burgerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  // Redirection une fois la restauration de session terminée.
   useEffect(() => {
     if (!loading && !user) {
       navigate('/login', { replace: true })
     }
   }, [loading, user, navigate])
 
+  // Chargement de la liste dès que l'utilisateur est connu.
   useEffect(() => {
     if (!user) return
     let cancelled = false
@@ -76,6 +89,7 @@ export function MyFiles() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen])
 
+  /** Ferme le tiroir et rend le focus au bouton qui l'a ouvert. */
   const closeDrawer = () => {
     setDrawerOpen(false)
     burgerRef.current?.focus()
@@ -95,12 +109,17 @@ export function MyFiles() {
 
   if (!user) return null
 
+  // Filtrage local : l'API renvoie déjà le statut `active` / `expired`.
   const visible = files.filter((file) => {
     if (filter === 'active') return file.status === 'active'
     if (filter === 'expired') return file.status === 'expired'
     return true
   })
 
+  /**
+   * Supprime le fichier côté serveur avant de le retirer de la liste.
+   * En cas d'échec, la ligne reste affichée et l'erreur est annoncée.
+   */
   const handleDelete = async (file: ShareFile) => {
     setError('')
     try {
@@ -114,6 +133,7 @@ export function MyFiles() {
     }
   }
 
+  /** Ouvre la page publique du partage (le token suffit, pas besoin du JWT). */
   const handleDownload = (file: ShareFile) => {
     navigate(`/share/${file.shareToken}`)
   }

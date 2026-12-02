@@ -7,7 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:e2e": "vite --port 5173 --strictPort",
+    "cy:open": "cypress open",
+    "cy:run": "cypress run",
+    "test:e2e": "cypress run",
+    "test:e2e:ci": "start-server-and-test dev:e2e http://localhost:5173 cy:run",
+    "test:e2e:a11y": "start-server-and-test dev:e2e http://localhost:5173 \"cypress run --spec cypress/e2e/06-navigation-a11y.cy.ts\""
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,8 +26,14 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "axe-core": "^4.14.1",
+    "cypress": "^16.4.0",
     "oxlint": "^1.90.0",
+    "start-server-and-test": "^3.0.13",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
+  },
+  "allowScripts": {
+    "cypress@16.4.0": true
   }
 }

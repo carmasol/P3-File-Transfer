@@ -1,3 +1,9 @@
+/**
+ * Écran de création de compte.
+ *
+ * Mêmes règles de validation que la connexion, plus la confirmation du mot
+ * de passe (validation croisée gérée par `signupSchema`).
+ */
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,6 +16,7 @@ import { signupSchema, toFieldErrors } from '../lib/schemas/auth'
 import type { FieldErrors } from '../lib/schemas/auth'
 import './auth.css'
 
+/** Formulaire d'inscription contrôlé. */
 export function Signup() {
   const { signUp } = useAuth()
   const navigate = useNavigate()
@@ -30,6 +37,7 @@ export function Signup() {
     if (!result.success) {
       const errors = toFieldErrors(result.error)
       setFieldErrors(errors)
+      // Focus sur le premier champ à corriger (ordre du formulaire).
       const firstInvalid = (['email', 'password', 'confirm'] as const).find((field) => errors[field])
       if (firstInvalid) document.getElementById(`signup-${firstInvalid}`)?.focus()
       if (!Object.keys(errors).length) {
@@ -41,9 +49,11 @@ export function Signup() {
 
     setBusy(true)
     try {
+      // `signUp` crée le compte, stocke le jeton et bascule l'utilisateur global.
       await signUp(result.data.email, result.data.password)
       navigate('/mes-fichiers')
     } catch (err) {
+      // Ex. 409 : un compte existe déjà avec cet email.
       setError(err instanceof Error ? err.message : 'Création du compte impossible.')
     } finally {
       setBusy(false)

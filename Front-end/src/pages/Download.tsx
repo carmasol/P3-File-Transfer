@@ -1,3 +1,10 @@
+/**
+ * Page publique de téléchargement d'un partage.
+ *
+ * Le token est fourni par l'URL (`/share/:token`). La page charge d'abord
+ * les métadonnées, puis permet le téléchargement (avec mot de passe si
+ * nécessaire). Elle ne révèle jamais le contenu avant validation serveur.
+ */
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
@@ -14,8 +21,16 @@ import type { ShareInfo } from '../api/types'
 import { formatBytes, formatDate, formatExpiry } from '../lib/format'
 import './download.css'
 
+/**
+ * Phases d'affichage :
+ * - `loading` : métadonnées en cours de chargement ;
+ * - `ready` : lien valide, formulaire de téléchargement ;
+ * - `expired` : lien expiré (ou signalé comme tel par le serveur) ;
+ * - `notfound` : token inconnu / supprimé.
+ */
 type Phase = 'loading' | 'ready' | 'expired' | 'notfound'
 
+/** Écran de téléchargement d'un fichier partagé. */
 export function Download() {
   const { token = '' } = useParams<{ token: string }>()
 
@@ -27,6 +42,7 @@ export function Download() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  // Chargement initial (et à chaque changement de token via le `key` parent).
   useEffect(() => {
     let cancelled = false
     getShareInfo(token)
@@ -37,6 +53,7 @@ export function Download() {
       })
       .catch(() => {
         if (cancelled) return
+        // Token inconnu, supprimé ou réseau indisponible : même message public.
         setError("Ce fichier n'existe pas ou n'est plus disponible.")
         setPhase('notfound')
       })
@@ -45,6 +62,7 @@ export function Download() {
     }
   }, [token])
 
+  /** Valide le mot de passe éventuel puis déclenche le téléchargement. */
   const handleDownload = async () => {
     if (!info) return
     setError('')
@@ -60,6 +78,7 @@ export function Download() {
     setBusy(true)
     try {
       const blob = await downloadSharedFile(token, password || undefined)
+      // Téléchargement navigateur : URL temporaire + ancre programmatique.
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -69,11 +88,13 @@ export function Download() {
       setStatus(`Téléchargement de ${info.name} démarré.`)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Téléchargement impossible.'
+      // Un 401 sur ce endpoint signifie toujours « mot de passe incorrect ».
       if (message.toLowerCase().includes('mot de passe')) {
         setPasswordError(message)
         document.getElementById('share-password')?.focus()
       } else {
         setError(message)
+        // Le serveur peut signaler une expiration entre-temps (410).
         if (message.toLowerCase().includes('plus disponible')) {
           setPhase('expired')
         }

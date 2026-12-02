@@ -4,6 +4,7 @@ import { MenuIcon, UserIcon } from './icons'
 import { useAuth } from '../context/useAuth'
 import './header.css'
 
+/** Barre supérieure publique : logo, utilisateur connecté ou bouton de connexion. */
 type HeaderProps = {
   /** Menu hamburger affiché sur mobile (espace privé) */
   onMenu?: () => void
@@ -13,11 +14,13 @@ type HeaderProps = {
   hideAction?: boolean
 }
 
+/** En-tête commun aux pages publiques et à l'espace personnel. */
 export function Header({ onMenu, menuOpen = false, hideAction = false }: HeaderProps) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
   const handleLogout = () => {
+    // Déconnexion locale puis retour à l'accueil public.
     signOut()
     navigate('/')
   }
