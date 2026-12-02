@@ -1,3 +1,11 @@
+# Dépendances
+node_modules/
+
+# Compilation
+dist/
+dist-ssr/
+build/
+
 # Logs
 logs
 *.log
@@ -7,54 +15,23 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Variables d'environnement
+.env
+.env.*
+!.env.example
 
-# Editor directories and files
+# Éditeurs / système
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.local
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-# Variables d'environnement
-.env
-.env.*
-!.env.example
-=======
-=======
->>>>>>> 8c1bcf252d9dc857b6dc2c77d86ddd1ac1da28bd
-
-# Variables d'environnement
-.env
-.env.*
-!.env.example
-
-# Dépendances
-node_modules/
-
-# Compilation
-dist/
-build/
-
-# Logs
-*.log
-
-# Fichiers système
-.DS_Store
-Thumbs.db
-
-# Couverture des tests
+# Tests
 coverage/
-<<<<<<< HEAD
->>>>>>> origin/main
-=======
->>>>>>> 8c1bcf252d9dc857b6dc2c77d86ddd1ac1da28bd

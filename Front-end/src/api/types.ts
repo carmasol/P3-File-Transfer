@@ -22,6 +22,7 @@ export type ShareFile = {
 /** Métadonnées publiques d'un fichier partagé (page de téléchargement). */
 export type ShareInfo = {
   name: string
+  mimeType: string
   sizeBytes: number
   expiresAt: string
   expired: boolean
