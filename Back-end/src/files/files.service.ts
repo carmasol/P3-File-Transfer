@@ -27,13 +27,19 @@ import {
     type File as FileRow,
 } from '../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
+import { parseDto } from '../common/validation';
 import { anonymizeIp } from './ip.util';
 import { ShareTokenService } from './share-token.service';
+import type { ShareFileDto } from './dto/share-file.dto';
+import { shareFileSchema } from './dto/share-file.dto';
+import type { ShareInfoDto } from './dto/share-info.dto';
+import { shareInfoSchema } from './dto/share-info.dto';
+import type { UploadResultDto } from './dto/upload-result.dto';
+import { uploadResultSchema } from './dto/upload-result.dto';
+import { uploadFieldsSchema } from './dto/upload.dto';
 import {
     forbiddenExtensionsMessage,
     isForbiddenFileName,
-    parseExpiryDays,
-    parsePassword,
     restoreOriginalName,
 } from './upload-rules';
 
@@ -41,40 +47,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SHARE_NOT_FOUND = "Ce fichier n'existe pas ou n'est plus disponible.";
 const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export interface UploadFields {
-    expiresInDays?: unknown;
-    password?: unknown;
-}
-
-export interface UploadResultDto {
-    shareToken: string;
-    shareUrl: string;
-    expiresAt: string;
-}
-
-/** Fichier visible dans « Mon espace ». */
-export interface ShareFileDto {
-    id: string;
-    name: string;
-    mimeType: string;
-    sizeBytes: number;
-    uploadedAt: string;
-    expiresAt: string;
-    status: 'active' | 'expired';
-    hasPassword: boolean;
-    shareToken: string;
-}
-
-/** Métadonnées publiques d'un fichier partagé. */
-export interface ShareInfoDto {
-    name: string;
-    mimeType: string;
-    sizeBytes: number;
-    expiresAt: string;
-    expired: boolean;
-    requiresPassword: boolean;
-}
 
 @Injectable()
 export class FilesService {
@@ -98,11 +70,15 @@ export class FilesService {
      * Enregistre le fichier déjà stocké sur MinIO par uploadToDisk().
      * Toute erreur (champ invalide, base indisponible) supprime l'objet
      * pour ne pas laisser d'orphelin dans le bucket.
+     *
+     * Les champs multipart sont validés ici, et non par un pipe sur
+     * `@Body()` : un pipe s'exécuterait après l'écriture du fichier, donc
+     * trop tard pour ce nettoyage.
      */
     async create(
         user: AuthUser,
         file: StoredUpload,
-        fields: UploadFields | undefined,
+        fields: unknown,
     ): Promise<UploadResultDto> {
         try {
             // Défense en profondeur : le fileFilter du contrôleur refuse déjà
@@ -111,8 +87,10 @@ export class FilesService {
                 throw new BadRequestException(forbiddenExtensionsMessage());
             }
 
-            const expiresInDays = parseExpiryDays(fields?.expiresInDays);
-            const password = parsePassword(fields?.password);
+            const { expiresInDays, password } = parseDto(
+                uploadFieldsSchema,
+                fields ?? {},
+            );
 
             const id = randomUUID();
             const shareToken = this.shareTokens.create(id);
@@ -135,11 +113,11 @@ export class FilesService {
                 },
             });
 
-            return {
+            return uploadResultSchema.parse({
                 shareToken,
                 shareUrl: `${this.appUrl}/share/${shareToken}`,
                 expiresAt: expiresAt.toISOString(),
-            };
+            });
         } catch (error) {
             await this.disk.delete(file.key).catch((cleanupError: unknown) => {
                 this.logger.warn(
@@ -198,14 +176,14 @@ export class FilesService {
         const file = await this.resolveToken(token);
         const expired = this.isExpired(file);
 
-        return {
+        return shareInfoSchema.parse({
             name: file.originalName,
             mimeType: file.mimeType,
             sizeBytes: Number(file.sizeBytes),
             expiresAt: file.expiresAt.toISOString(),
             expired,
             requiresPassword: file.accessPasswordHash !== null,
-        };
+        });
     }
 
     /**
@@ -287,7 +265,7 @@ export class FilesService {
     }
 
     private toShareFile(file: FileRow): ShareFileDto {
-        return {
+        return shareFileSchema.parse({
             id: file.id,
             name: file.originalName,
             mimeType: file.mimeType,
@@ -297,7 +275,7 @@ export class FilesService {
             status: this.isExpired(file) ? 'expired' : 'active',
             hasPassword: file.accessPasswordHash !== null,
             shareToken: this.shareTokens.create(file.id),
-        };
+        });
     }
 
     private isExpired(file: FileRow): boolean {

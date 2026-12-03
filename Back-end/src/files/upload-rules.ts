@@ -1,5 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
-
 /** Taille maximale d'un fichier : 1 Go (comme l'interface). */
 export const MAX_FILE_SIZE = 1024 * 1024 * 1024;
 /** Conservation maximale d'un partage (US01 : 7 jours). */
@@ -39,52 +37,6 @@ export function isForbiddenFileName(name: string | undefined): boolean {
 
 export function forbiddenExtensionsMessage(): string {
     return `Les fichiers ${FORBIDDEN_EXTENSIONS.join(', ')} ne sont pas autorisés.`;
-}
-
-/** Lit `expiresInDays` (champ multipart, donc une chaîne) et le valide. */
-export function parseExpiryDays(raw: unknown): number {
-    if (raw !== undefined && raw !== null && raw !== '') {
-        if (typeof raw !== 'string' && typeof raw !== 'number') {
-            throw new BadRequestException('Durée de conservation invalide.');
-        }
-
-        const days = Number(raw);
-        if (
-            !Number.isInteger(days) ||
-            days < 1 ||
-            days > MAX_EXPIRY_DAYS
-        ) {
-            throw new BadRequestException(
-                `La durée de conservation doit être comprise entre 1 et ${MAX_EXPIRY_DAYS} jours.`,
-            );
-        }
-
-        return days;
-    }
-
-    return 7;
-}
-
-/** Lit le mot de passe optionnel du partage. */
-export function parsePassword(raw: unknown): string | undefined {
-    if (raw === undefined || raw === null || raw === '') {
-        return undefined;
-    }
-    if (typeof raw !== 'string') {
-        throw new BadRequestException('Mot de passe invalide.');
-    }
-    if (raw.length < MIN_PASSWORD_LENGTH) {
-        throw new BadRequestException(
-            `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
-        );
-    }
-    if (raw.length > MAX_PASSWORD_LENGTH) {
-        throw new BadRequestException(
-            `Le mot de passe ne peut pas dépasser ${MAX_PASSWORD_LENGTH} caractères.`,
-        );
-    }
-
-    return raw;
 }
 
 /**

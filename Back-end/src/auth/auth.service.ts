@@ -6,12 +6,8 @@ import {
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 
 import { PrismaService } from '../prisma/prisma.service';
-import type { AuthUser } from './auth.types';
-
-export interface AuthResponse {
-    token: string;
-    user: AuthUser;
-}
+import type { AuthResponseDto } from './dto/auth.dto';
+import { authResponseSchema } from './dto/auth.dto';
 
 const INVALID_CREDENTIALS = 'Email ou mot de passe incorrect.';
 
@@ -23,7 +19,7 @@ export class AuthService {
         private readonly tokenService: TokenService,
     ) { }
 
-    async register(email: string, password: string): Promise<AuthResponse> {
+    async register(email: string, password: string): Promise<AuthResponseDto> {
         const existing = await this.prisma.user.findUnique({
             where: { email },
             select: { id: true },
@@ -53,7 +49,7 @@ export class AuthService {
         return this.issueToken(user);
     }
 
-    async login(email: string, password: string): Promise<AuthResponse> {
+    async login(email: string, password: string): Promise<AuthResponseDto> {
         const user = await this.prisma.user.findUnique({
             where: { email },
         });
@@ -83,15 +79,15 @@ export class AuthService {
     private async issueToken(user: {
         id: string;
         email: string;
-    }): Promise<AuthResponse> {
+    }): Promise<AuthResponseDto> {
         const { accessToken } = await this.tokenService.issue(user.id, {
             method: 'password',
             claims: { amr: ['pwd'] },
         });
 
-        return {
+        return authResponseSchema.parse({
             token: accessToken,
             user: { id: user.id, email: user.email },
-        };
+        });
     }
 }

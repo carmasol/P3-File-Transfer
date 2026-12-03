@@ -17,11 +17,23 @@ const config: Config = {
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
-  moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
+  moduleNameMapper: {
+    // Le client Prisma généré importe ses voisins en `./x.js` alors que les
+    // fichiers sont des `.ts` : on laisse Jest résoudre l'extension.
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+    ...pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
+  },
+  // Configuration factice (SHARE_SECRET, JWT_SECRET…) : aucun secret réel.
+  setupFiles: ['<rootDir>/test/setup-env.ts'],
+  clearMocks: true,
+  restoreMocks: true,
   collectCoverageFrom: [
-    'src/**/*.(t|j)s',
-    'libs/**/*.(t|j)s',
-    'apps/**/*.(t|j)s',
+    'src/**/*.ts',
+    // Client Prisma généré et code sans logique propre.
+    '!src/generated/**',
+    '!src/main.ts',
+    '!src/**/*.module.ts',
+    '!src/**/*.spec.ts',
   ],
   coverageDirectory: './coverage',
   testEnvironment: 'node',

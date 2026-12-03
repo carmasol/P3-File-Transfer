@@ -23,12 +23,9 @@ import type { StreamableFile } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { FilesService } from './files.service';
-import type {
-    ShareFileDto,
-    ShareInfoDto,
-    UploadFields,
-    UploadResultDto,
-} from './files.service';
+import type { ShareFileDto } from './dto/share-file.dto';
+import type { ShareInfoDto } from './dto/share-info.dto';
+import type { UploadResultDto } from './dto/upload-result.dto';
 import { clientContentType, MAX_FILE_SIZE } from './upload-rules';
 import {
     forbiddenExtensionsMessage,
@@ -73,7 +70,8 @@ export class FilesController {
     upload(
         @CurrentUser() user: AuthUser,
         @UploadedFile() file: StoredUpload | undefined,
-        @Body() body: UploadFields,
+        // Champs multipart bruts : validés par FilesService, après écriture.
+        @Body() body: unknown,
     ): Promise<UploadResultDto> {
         if (!file) {
             throw new BadRequestException('Aucun fichier reçu.');
