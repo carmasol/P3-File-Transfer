@@ -13,7 +13,7 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
 import { Header } from '../components/Header'
 import { Button } from '../components/Button'
-import { Callout } from '../components/Callout'
+import { ErrorState } from '../components/ErrorState'
 import { Input, Select } from '../components/Form'
 import {
   CloudUploadIcon,
@@ -22,6 +22,7 @@ import {
   LockIcon,
 } from '../components/icons'
 import { uploadFile } from '../api/files'
+import { errorMessage } from '../api/errors'
 import { useAuth } from '../context/useAuth'
 import { copyToClipboard, formatBytes, truncateMiddle } from '../lib/format'
 import './upload.css'
@@ -147,7 +148,7 @@ export function Upload() {
     } catch (err) {
       // On revient en saisie en conservant le fichier pour réessayer.
       setStage('idle')
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue.')
+      setError(errorMessage(err))
     }
   }
 
@@ -272,7 +273,12 @@ export function Upload() {
                 </div>
               )}
 
-              {error && <Callout tone="error">{error}</Callout>}
+              {error && (
+                <ErrorState
+                  message={error}
+                  onRetry={file && !tooLarge ? handleSubmit : undefined}
+                />
+              )}
 
               <Input
                 id="upload-password"

@@ -141,9 +141,9 @@ export async function mockRegister(email: string, password: string): Promise<{ t
   users.set(id, user)
   userFiles.set(id, new Set())
   seedFiles(id)
+  // Pas d'ouverture de session : la connexion se fait ensuite sur /login.
   const token = newToken()
   tokens.set(token, id)
-  saveSession(id)
   return { token, user: { id, email: normalizedEmail, name } }
 }
 

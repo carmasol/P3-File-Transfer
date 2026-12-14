@@ -6,6 +6,7 @@
  * utilisées et le jeton JWT est persisté par `setToken`.
  */
 import { request, setToken } from './client'
+import { invalidResponseError } from './errors'
 import { MOCK, mockCurrentUser, mockLogin, mockLogout, mockRegister } from './mock'
 import type { User } from './types'
 
@@ -15,7 +16,7 @@ type AuthResponse = { token: string; user: User }
 /**
  * Connecte l'utilisateur et stocke le jeton JWT.
  *
- * @throws {ApiError} 401 si les identifiants sont invalides.
+ * @throws {AppError} 401 si les identifiants sont invalides.
  */
 export async function login(email: string, password: string): Promise<User> {
   if (MOCK) {
@@ -26,14 +27,18 @@ export async function login(email: string, password: string): Promise<User> {
     method: 'POST',
     json: { email, password },
   })
+  if (!data || typeof data.token !== 'string' || !data.user) {
+    throw invalidResponseError()
+  }
   setToken(data.token)
   return data.user
 }
 
 /**
- * Crée un compte puis connecte immédiatement l'utilisateur.
+ * Crée un compte. La session n'est volontairement pas ouverte : l'utilisateur
+ * doit se connecter explicitement sur /login (le jeton renvoyé est ignoré).
  *
- * @throws {ApiError} 409 si un compte existe déjà avec cet email.
+ * @throws {AppError} 409 si un compte existe déjà avec cet email.
  */
 export async function register(email: string, password: string): Promise<User> {
   if (MOCK) {
@@ -44,7 +49,9 @@ export async function register(email: string, password: string): Promise<User> {
     method: 'POST',
     json: { email, password },
   })
-  setToken(data.token)
+  if (!data || typeof data.token !== 'string' || !data.user) {
+    throw invalidResponseError()
+  }
   return data.user
 }
 

@@ -33,3 +33,7 @@ cypress/screenshots
 cypress/videos
 cypress/downloads
 cypress/results
+
+# Couverture des tests (Istanbul / nyc)
+coverage/
+.nyc_output/

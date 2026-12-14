@@ -49,10 +49,15 @@ export function Header({ onMenu, menuOpen = false, hideAction = false }: HeaderP
           <div className="header__actions">
             {user ? (
               <>
-                <span className="header__user" title={user.email}>
+                {/* L'email sert d'accès direct à l'historique des fichiers. */}
+                <Link
+                  to="/mes-fichiers"
+                  className="header__user header__user--link"
+                  title={`Mes fichiers — ${user.email}`}
+                >
                   <UserIcon size={16} />
-                  {user.name ?? user.email.split('@')[0]}
-                </span>
+                  <span>{user.email}</span>
+                </Link>
                 <Button variant="dark" size="sm" onClick={handleLogout}>
                   Déconnexion
                 </Button>

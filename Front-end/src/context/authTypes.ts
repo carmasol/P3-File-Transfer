@@ -13,12 +13,16 @@ export type AuthContextValue = {
   user: User | null
   /** `true` pendant la restauration initiale de la session (`/auth/me`). */
   loading: boolean
+  /** Vrai après un 401 sur une requête authentifiée (jeton expiré). */
+  sessionExpired: boolean
   /** Connexion : renvoie l'utilisateur et bascule l'état global. */
   signIn: (email: string, password: string) => Promise<User>
-  /** Inscription : crée le compte, connecte et renvoie l'utilisateur. */
-  signUp: (email: string, password: string) => Promise<User>
+  /** Crée le compte sans ouvrir de session (connexion explicite ensuite). */
+  register: (email: string, password: string) => Promise<User>
   /** Déconnexion locale (supprime le jeton). */
   signOut: () => void
+  /** Réarme l'état « session expirée » après reconnexion. */
+  clearSessionExpired: () => void
 }
 
 /**

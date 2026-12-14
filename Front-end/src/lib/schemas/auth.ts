@@ -55,3 +55,31 @@ export function toFieldErrors(error: z.ZodError): FieldErrors {
   }
   return errors
 }
+
+/**
+ * Rattache au mieux des messages de validation serveur (tableau NestJS) aux
+ * champs du formulaire. Les messages non identifiables restent au niveau global.
+ */
+export function mapServerFieldErrors(messages: unknown): FieldErrors {
+  const errors: FieldErrors = {}
+  const list = Array.isArray(messages)
+    ? messages
+    : typeof messages === 'string'
+      ? [messages]
+      : []
+
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue
+    const value = raw.toLowerCase()
+
+    if (value.includes('correspond') || value.includes('confirmation')) {
+      errors.confirm ??= raw
+    } else if (value.includes('email') || value.includes('courriel')) {
+      errors.email ??= raw
+    } else if (value.includes('mot de passe') || value.includes('password')) {
+      errors.password ??= raw
+    }
+  }
+
+  return errors
+}

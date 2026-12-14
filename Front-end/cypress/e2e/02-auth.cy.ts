@@ -152,12 +152,11 @@ describe('Inscription', () => {
     cy.get('#signup-confirm').should('be.focused')
   })
 
-  it('crée le compte, stocke le jeton et redirige', () => {
+  it('normalise l’email et renvoie vers la connexion sans ouvrir de session', () => {
     cy.intercept('POST', '/api/auth/register', {
       statusCode: 201,
       body: { token: 'jwt-signup', user: makeUser() },
     }).as('register')
-    cy.intercept('GET', '/api/files/mine', { statusCode: 200, body: [] }).as('mine')
 
     cy.visit('/signup')
     cy.get('#signup-email').type('  Nouvelle@Example.COM ')
@@ -172,9 +171,9 @@ describe('Inscription', () => {
         password: 'motdepasse',
       })
 
-    cy.location('pathname').should('eq', '/mes-fichiers')
+    cy.location('pathname').should('eq', '/login')
     cy.window().then((win) => {
-      expect(win.localStorage.getItem('datashare_token')).to.eq('jwt-signup')
+      expect(win.localStorage.getItem('datashare_token')).to.eq(null)
     })
   })
 

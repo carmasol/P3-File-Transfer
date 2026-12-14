@@ -5,6 +5,8 @@
  * réel, les téléversements passent en `multipart/form-data` et les
  * téléchargements sont reçus sous forme de blob.
  */
+import { getConfig } from '../config'
+import { invalidResponseError } from './errors'
 import { request, requestBlob } from './client'
 import {
   MOCK,
@@ -39,7 +41,15 @@ export async function uploadFile(
   }
   form.append('expiresInDays', String(options.expiresInDays))
 
-  const data = await request<UploadResult>('/files', { method: 'POST', body: form })
+  const data = await request<UploadResult>('/files', {
+    method: 'POST',
+    body: form,
+    // Les fichiers volumineux méritent un délai plus large que les GET.
+    timeoutMs: getConfig().apiUploadTimeoutMs,
+  })
+  if (!data || typeof data.shareToken !== 'string') {
+    throw invalidResponseError()
+  }
   // L'API ne connaît pas l'origine publique : on construit l'URL côté client.
   return { ...data, shareUrl: `${window.location.origin}/share/${data.shareToken}` }
 }
@@ -49,7 +59,12 @@ export async function listFiles(userId: string | null): Promise<ShareFile[]> {
   if (MOCK) {
     return mockListFiles(userId)
   }
-  return request<ShareFile[]>('/files/mine')
+  const data = await request<ShareFile[]>('/files/mine')
+  // Contrat : toujours un tableau (une réponse malformée ne doit pas crasher l'UI).
+  if (!Array.isArray(data)) {
+    throw invalidResponseError()
+  }
+  return data
 }
 
 /** Supprime définitivement un fichier (stockage + base). */
@@ -65,7 +80,19 @@ export async function getShareInfo(shareToken: string): Promise<ShareInfo> {
   if (MOCK) {
     return mockShareInfo(shareToken)
   }
-  return request<ShareInfo>(`/files/share/${shareToken}`)
+  const data = await request<ShareInfo>(`/files/share/${shareToken}`, {
+    // Route publique : un 401 éventuel ne signifie pas « session expirée ».
+    skipAuthExpiry: true,
+  })
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    typeof data.name !== 'string' ||
+    typeof data.expiresAt !== 'string'
+  ) {
+    throw invalidResponseError()
+  }
+  return data
 }
 
 /**
@@ -83,6 +110,8 @@ export async function downloadSharedFile(
   }
   return requestBlob(`/files/share/${shareToken}/download`, {
     method: 'POST',
+    // Le 401 de cette route publique correspond au mot de passe du partage.
+    skipAuthExpiry: true,
     ...(password ? { headers: { 'X-File-Password': password } } : {}),
   })
 }

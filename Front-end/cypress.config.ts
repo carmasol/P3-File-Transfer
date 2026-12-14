@@ -6,6 +6,8 @@
  * démarrent et arrêtent Vite automatiquement.
  */
 import { defineConfig } from 'cypress'
+// @ts-expect-error -- @cypress/code-coverage/task n'expose pas de .d.ts
+import coverageTask from '@cypress/code-coverage/task'
 
 export default defineConfig({
   e2e: {
@@ -22,7 +24,7 @@ export default defineConfig({
       runMode: 1,
       openMode: 0,
     },
-    setupNodeEvents(on, _config) {
+    setupNodeEvents(on, config) {
       // Tâche `log` utilisée par `cy.checkA11y` pour remonter les violations
       // axe-core dans la sortie du terminal.
       on('task', {
@@ -32,6 +34,9 @@ export default defineConfig({
           return null
         },
       })
+      // Collecte la couverture Istanbul exportée par le navigateur.
+      coverageTask(on, config)
+      return config
     },
   },
 })
