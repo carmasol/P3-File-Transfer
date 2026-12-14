@@ -1,13 +1,19 @@
+/**
+ * Page d'accueil publique : un seul appel à l'action vers le téléversement.
+ */
 import { useNavigate } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { CloudUploadIcon } from '../components/icons'
 import { useAuth } from '../context/useAuth'
 import './home.css'
 
+/** Écran d'accueil : titre principal + bouton nuage vers `/upload`. */
 export function Home() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
+  // Le téléversement est public : même destination connecté ou non.
+  // (`user` est conservé pour un éventuel message personnalisé à venir.)
   const go = () => navigate(user ? '/upload' : '/upload')
 
   return (

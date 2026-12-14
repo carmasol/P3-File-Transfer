@@ -29,7 +29,12 @@ dist-ssr
 !.env.example
 !.env.test
 
-# Cypress
-/cypress/screenshots
-/cypress/videos
-/cypress/downloads
+# Cypress (artefacts générés)
+cypress/screenshots
+cypress/videos
+cypress/downloads
+cypress/results
+
+# Couverture des tests (Istanbul / nyc)
+coverage/
+.nyc_output/

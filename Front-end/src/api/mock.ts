@@ -6,6 +6,7 @@
  * Désactivable avec VITE_USE_MOCK=false dans .env local.
  */
 import { emailSchema, passwordSchema } from '../lib/schemas/auth'
+import { fromResponse } from './errors'
 import type { ShareFile, ShareInfo, UploadResult, User } from './types'
 
 export const MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
@@ -15,6 +16,7 @@ type MockFile = ShareFile & {
   content: string
 }
 
+// État en mémoire (perdu au rechargement, sauf l'identifiant de session).
 const users = new Map<string, { id: string; email: string; password: string; name: string }>()
 const tokens = new Map<string, string>() // token de session -> userId
 const files = new Map<string, MockFile>() // shareToken -> fichier
@@ -113,15 +115,16 @@ function toShareFile(file: MockFile): ShareFile {
 /* Auth                                                                */
 /* ------------------------------------------------------------------ */
 
+/** Simule une connexion (identifiants stockés en mémoire uniquement). */
 export async function mockLogin(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
   const normalizedEmail = emailSchema.safeParse(email)
   if (!normalizedEmail.success) {
-    throw new Error('Email ou mot de passe incorrect.')
+    throw fromResponse(401, 'Email ou mot de passe incorrect.')
   }
   const user = [...users.values()].find((u) => u.email === normalizedEmail.data)
   if (!user || user.password !== password) {
-    throw new Error('Email ou mot de passe incorrect.')
+    throw fromResponse(401, 'Email ou mot de passe incorrect.')
   }
   const token = newToken()
   tokens.set(token, user.id)
@@ -129,19 +132,23 @@ export async function mockLogin(email: string, password: string): Promise<{ toke
   return { token, user: { id: user.id, email: user.email, name: user.name } }
 }
 
+/**
+ * Simule une inscription et pré-remplit « Mon espace » avec quelques
+ * fichiers de démonstration (dont un expiré).
+ */
 export async function mockRegister(email: string, password: string): Promise<{ token: string; user: User }> {
   await delay()
   const parsedEmail = emailSchema.safeParse(email)
   if (!parsedEmail.success) {
-    throw new Error(parsedEmail.error.issues[0]?.message ?? 'Format d’email invalide.')
+    throw fromResponse(400, parsedEmail.error.issues[0]?.message ?? 'Format d’email invalide.')
   }
   const parsedPassword = passwordSchema.safeParse(password)
   if (!parsedPassword.success) {
-    throw new Error(parsedPassword.error.issues[0]?.message ?? 'Mot de passe invalide.')
+    throw fromResponse(400, parsedPassword.error.issues[0]?.message ?? 'Mot de passe invalide.')
   }
   const normalizedEmail = parsedEmail.data
   if ([...users.values()].some((u) => u.email === normalizedEmail)) {
-    throw new Error('Un compte existe déjà avec cet email.')
+    throw fromResponse(409, 'Un compte existe déjà avec cet email.')
   }
   const id = uuid()
   const name = normalizedEmail.split('@')[0]
@@ -149,12 +156,13 @@ export async function mockRegister(email: string, password: string): Promise<{ t
   users.set(id, user)
   userFiles.set(id, new Set())
   seedFiles(id)
+  // Pas d'ouverture de session : la connexion se fait ensuite sur /login.
   const token = newToken()
   tokens.set(token, id)
-  saveSession(id)
   return { token, user: { id, email: normalizedEmail, name } }
 }
 
+/** Restaure l'utilisateur mock à partir de la session locale. */
 export async function mockCurrentUser(): Promise<User | null> {
   await delay(150)
   const userId = restoreSession()
@@ -164,6 +172,7 @@ export async function mockCurrentUser(): Promise<User | null> {
   return { id: user.id, email: user.email, name: user.name }
 }
 
+/** Supprime la session mock (le jeton JWT réel n'existe pas en mock). */
 export function mockLogout(): void {
   saveSession(null)
 }
@@ -174,6 +183,10 @@ export function mockLogout(): void {
 
 const SAMPLE_CONTENT = 'Contenu de démonstration — DataShare (mode mock).'
 
+/**
+ * Simule un téléversement : applique la même limite de 1 Go que le back-end
+ * et enregistre le fichier en mémoire.
+ */
 export async function mockUpload(
   userId: string | null,
   file: File,
@@ -181,7 +194,7 @@ export async function mockUpload(
 ): Promise<UploadResult> {
   await delay(700)
   if (file.size > 1024 * 1024 * 1024) {
-    throw new Error('La taille des fichiers est limitée à 1 Go.')
+    throw fromResponse(413)
   }
 
   const shareToken = newToken()
@@ -206,6 +219,10 @@ export async function mockUpload(
   return { shareToken, shareUrl: `${window.location.origin}/share/${shareToken}`, expiresAt }
 }
 
+/**
+ * Simule la liste des fichiers d'un utilisateur, triée du plus récent au
+ * plus ancien et avec un statut recalculé à la volée.
+ */
 export async function mockListFiles(userId: string | null): Promise<ShareFile[]> {
   await delay(300)
   if (!userId) return []
@@ -217,6 +234,7 @@ export async function mockListFiles(userId: string | null): Promise<ShareFile[]>
     .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
 }
 
+/** Simule la suppression d'un fichier appartenant à l'utilisateur. */
 export async function mockDeleteFile(userId: string | null, fileId: string): Promise<void> {
   await delay(300)
   if (!userId) return
@@ -231,11 +249,12 @@ export async function mockDeleteFile(userId: string | null, fileId: string): Pro
   }
 }
 
+/** Simule les métadonnées publiques d'un partage (ou une 404 déguisée). */
 export async function mockShareInfo(token: string): Promise<ShareInfo> {
   await delay(300)
   const file = files.get(token)
   if (!file) {
-    throw new Error('Ce fichier n\'existe pas ou n\'est plus disponible.')
+    throw fromResponse(404)
   }
   return {
     name: file.name,
@@ -247,14 +266,18 @@ export async function mockShareInfo(token: string): Promise<ShareInfo> {
   }
 }
 
+/**
+ * Simule un téléchargement : vérifie l'expiration puis le mot de passe avant
+ * de renvoyer un blob texte.
+ */
 export async function mockDownload(token: string, password?: string): Promise<Blob> {
   await delay(500)
   const file = files.get(token)
   if (!file || isExpired(file)) {
-    throw new Error('Ce fichier n\'est plus disponible.')
+    throw fromResponse(file ? 410 : 404)
   }
   if (file.password && file.password !== password) {
-    throw new Error('Mot de passe incorrect.')
+    throw fromResponse(401, 'Mot de passe incorrect.')
   }
   return new Blob([file.content], { type: file.mimeType })
 }

@@ -1,7 +1,17 @@
+/**
+ * Espace personnel « Mes fichiers ».
+ *
+ * Gère :
+ * - la redirection vers /login en l'absence de session ;
+ * - le chargement et le filtrage de la liste ;
+ * - la suppression (optimiste côté état, confirmée par l'API) ;
+ * - le tiroir de navigation mobile avec gestion du focus (WCAG 2.4.3).
+ */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { Callout } from '../components/Callout'
+import { ErrorState } from '../components/ErrorState'
 import { Tabs } from '../components/Tabs'
 import type { FileFilter } from '../components/Tabs'
 import {
@@ -14,25 +24,35 @@ import {
   UserIcon,
 } from '../components/icons'
 import { deleteFile, listFiles } from '../api/files'
+import { errorMessage } from '../api/errors'
 import type { ShareFile } from '../api/types'
 import { useAuth } from '../context/useAuth'
 import { formatBytes, formatDate, truncateMiddle } from '../lib/format'
 import './myfiles.css'
 
+type FilesStatus = 'loading' | 'ready' | 'error'
+
+/** Liste complète renvoyée par l'API ; le filtre est appliqué à l'affichage. */
 export function MyFiles() {
   const { user, loading, signOut } = useAuth()
   const navigate = useNavigate()
 
+  // État de l'écran : données, filtre, tiroir et messages.
   const [files, setFiles] = useState<ShareFile[]>([])
-  const [filesLoading, setFilesLoading] = useState(true)
+  const [filesStatus, setFilesStatus] = useState<FilesStatus>('loading')
+  const [listError, setListError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [filter, setFilter] = useState<FileFilter>('all')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
+
+  // Incrémenté par « Réessayer » pour relancer le chargement.
+  const [reloadKey, setReloadKey] = useState(0)
 
   const burgerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  // Redirection une fois la restauration de session terminée.
   useEffect(() => {
     if (!loading && !user) {
       navigate('/login', { replace: true })
@@ -41,25 +61,31 @@ export function MyFiles() {
 
   useEffect(() => {
     if (!user) return
+
     let cancelled = false
     listFiles(user.id)
       .then((data) => {
-        if (!cancelled) setFiles(data)
+        if (cancelled) return
+        setFiles(data)
+        setFilesStatus('ready')
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : 'Impossible de charger vos fichiers.',
-          )
-        }
+        if (cancelled) return
+        setListError(errorMessage(err))
+        setFilesStatus('error')
       })
-      .finally(() => {
-        if (!cancelled) setFilesLoading(false)
-      })
+
     return () => {
       cancelled = true
     }
-  }, [user])
+  }, [user, reloadKey])
+
+  /** Réessaie après une erreur de chargement (action utilisateur). */
+  const retryLoad = () => {
+    setFilesStatus('loading')
+    setListError('')
+    setReloadKey((value) => value + 1)
+  }
 
   // Tiroir mobile : focus sur la fermeture à l'ouverture, Échap pour fermer.
   useEffect(() => {
@@ -76,6 +102,7 @@ export function MyFiles() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen])
 
+  /** Ferme le tiroir et rend le focus au bouton qui l'a ouvert. */
   const closeDrawer = () => {
     setDrawerOpen(false)
     burgerRef.current?.focus()
@@ -95,25 +122,30 @@ export function MyFiles() {
 
   if (!user) return null
 
+  // Filtrage local : l'API renvoie déjà le statut `active` / `expired`.
   const visible = files.filter((file) => {
     if (filter === 'active') return file.status === 'active'
     if (filter === 'expired') return file.status === 'expired'
     return true
   })
 
+  /**
+   * Supprime le fichier côté serveur avant de le retirer de la liste.
+   * En cas d'échec, la ligne reste affichée et l'erreur est annoncée.
+   */
   const handleDelete = async (file: ShareFile) => {
-    setError('')
+    setActionError('')
     try {
       await deleteFile(user.id, file.id)
       setFiles((current) => current.filter((f) => f.id !== file.id))
       setNotice(`Le fichier ${file.name} a été supprimé.`)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'La suppression a échoué.',
-      )
+      // La ligne reste affichée : l'utilisateur peut réessayer.
+      setActionError(errorMessage(err))
     }
   }
 
+  /** Ouvre la page publique du partage (le token suffit, pas besoin du JWT). */
   const handleDownload = (file: ShareFile) => {
     navigate(`/share/${file.shareToken}`)
   }
@@ -202,13 +234,15 @@ export function MyFiles() {
 
           <Tabs value={filter} onChange={setFilter} />
 
-          {error && <Callout tone="error">{error}</Callout>}
-
           <div aria-live="polite" role="status" className="sr-only">
             {notice}
           </div>
 
-          {filesLoading ? (
+          {actionError && <Callout tone="error">{actionError}</Callout>}
+
+          {filesStatus === 'error' ? (
+            <ErrorState message={listError} onRetry={retryLoad} />
+          ) : filesStatus === 'loading' ? (
             <p role="status">Chargement de vos fichiers…</p>
           ) : visible.length === 0 ? (
             <div className="files__empty" role="status">

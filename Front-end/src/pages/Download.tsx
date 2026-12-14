@@ -1,8 +1,16 @@
+/**
+ * Page publique de téléchargement d'un partage.
+ *
+ * Le token est fourni par l'URL (`/share/:token`). La page charge d'abord
+ * les métadonnées, puis permet le téléchargement (avec mot de passe si
+ * nécessaire). Elle ne révèle jamais le contenu avant validation serveur.
+ */
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Header } from '../components/Header'
 import { Button } from '../components/Button'
 import { Callout } from '../components/Callout'
+import { ErrorState } from '../components/ErrorState'
 import { Input } from '../components/Form'
 import {
   AlertIcon,
@@ -10,12 +18,21 @@ import {
   FileIcon,
 } from '../components/icons'
 import { downloadSharedFile, getShareInfo } from '../api/files'
+import { errorMessage, extractServerMessage, toAppError } from '../api/errors'
 import type { ShareInfo } from '../api/types'
 import { formatBytes, formatDate, formatExpiry } from '../lib/format'
 import './download.css'
 
-type Phase = 'loading' | 'ready' | 'expired' | 'notfound'
+/**
+ * Phases d'affichage :
+ * - `loading` : métadonnées en cours de chargement ;
+ * - `ready` : lien valide, formulaire de téléchargement ;
+ * - `expired` : lien expiré (ou signalé comme tel par le serveur) ;
+ * - `notfound` : token inconnu / supprimé.
+ */
+type Phase = 'loading' | 'ready' | 'expired' | 'notfound' | 'error'
 
+/** Écran de téléchargement d'un fichier partagé. */
 export function Download() {
   const { token = '' } = useParams<{ token: string }>()
 
@@ -26,25 +43,50 @@ export function Download() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  // Incrémenté par « Réessayer » pour relancer le chargement des métadonnées.
+  const [reloadKey, setReloadKey] = useState(0)
 
+  // Chargement initial (et à chaque changement de token via le `key` parent).
   useEffect(() => {
     let cancelled = false
+
     getShareInfo(token)
       .then((data) => {
         if (cancelled) return
         setInfo(data)
         setPhase(data.expired ? 'expired' : 'ready')
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (cancelled) return
-        setError("Ce fichier n'existe pas ou n'est plus disponible.")
-        setPhase('notfound')
+
+        const appError = toAppError(err)
+        // Lien inconnu, supprimé ou expiré : même message public.
+        if (
+          appError.status === 404 ||
+          appError.status === 410 ||
+          appError.kind === 'forbidden'
+        ) {
+          setError("Ce fichier n'existe pas ou n'est plus disponible.")
+          setPhase('notfound')
+        } else {
+          setError(errorMessage(err))
+          setPhase('error')
+        }
       })
+
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, reloadKey])
 
+  /** Relance le chargement des métadonnées après une erreur réseau/serveur. */
+  const retryLoad = () => {
+    setPhase('loading')
+    setError('')
+    setReloadKey((value) => value + 1)
+  }
+
+  /** Valide le mot de passe éventuel puis déclenche le téléchargement. */
   const handleDownload = async () => {
     if (!info) return
     setError('')
@@ -60,6 +102,7 @@ export function Download() {
     setBusy(true)
     try {
       const blob = await downloadSharedFile(token, password || undefined)
+      // Téléchargement navigateur : URL temporaire + ancre programmatique.
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -68,15 +111,21 @@ export function Download() {
       URL.revokeObjectURL(url)
       setStatus(`Téléchargement de ${info.name} démarré.`)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Téléchargement impossible.'
-      if (message.toLowerCase().includes('mot de passe')) {
-        setPasswordError(message)
+      const appError = toAppError(err)
+
+      // 401/403 sur ce endpoint = mot de passe du partage invalide.
+      if (appError.status === 401 || appError.status === 403) {
+        const serverMessage = extractServerMessage(appError.details)
+        setPasswordError(serverMessage ?? 'Mot de passe incorrect.')
         document.getElementById('share-password')?.focus()
+      } else if (appError.status === 410) {
+        // Le lien a expiré entre l'affichage et le clic.
+        setPhase('expired')
+      } else if (appError.status === 404) {
+        setError("Ce fichier n'existe pas ou n'est plus disponible.")
+        setPhase('notfound')
       } else {
-        setError(message)
-        if (message.toLowerCase().includes('plus disponible')) {
-          setPhase('expired')
-        }
+        setError(errorMessage(err))
       }
     } finally {
       setBusy(false)
@@ -103,7 +152,11 @@ export function Download() {
             <Callout tone="error">{error || "Ce fichier n'est plus disponible."}</Callout>
           )}
 
-          {info && phase !== 'loading' && phase !== 'notfound' && (
+          {phase === 'error' && (
+            <ErrorState message={error} onRetry={retryLoad} />
+          )}
+
+          {info && phase !== 'loading' && phase !== 'notfound' && phase !== 'error' && (
             <>
               <div className="download__file">
                 <span className="download__file-icon">

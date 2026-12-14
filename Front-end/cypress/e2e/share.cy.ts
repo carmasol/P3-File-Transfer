@@ -46,7 +46,7 @@ describe('Page de partage', () => {
       cy.visitSpa(`/share/${token}`)
 
       cy.get('.download__file-name').should('contain', 'notes-publiques.txt')
-      cy.contains('Expire dans').should('be.visible')
+      cy.contains('.callout--info', /expire dans/i).should('be.visible')
       cy.get('#share-password').should('not.exist')
 
       cy.contains('button', 'Télécharger').click()

@@ -262,6 +262,7 @@
   background: var(--color-surface-alt);
 }
 
+/* ---- États de la ligne : actif / expiré ---- */
 .filerow--expired {
   background: var(--color-surface-alt);
 }
@@ -317,6 +318,7 @@
   gap: var(--space-2);
 }
 
+/* ---- Actions par ligne (32 × 32 px : cible tactile WCAG 2.5.8) ---- */
 .filerow__action {
   display: inline-flex;
   align-items: center;

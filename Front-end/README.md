@@ -34,31 +34,23 @@ VITE_USE_MOCK=false
 | `npm run lint` | oxlint (dont règles `jsx-a11y`) |
 | `npm run cy:open` | Cypress en mode interactif |
 | `npm run cy:run` | Cypress en mode headless |
-| `npm run test:e2e` | Lance l'app sur `:4173` puis toute la suite Cypress |
+| `npm run test:e2e` | Démarre Vite et lance les deux suites, comme `npm run test:e2e:ci` |
+| `npm run test:e2e:api` | Lance les scénarios avec interception HTTP sur le port 5173 |
+| `npm run test:e2e:mock` | Lance les parcours avec les données en mémoire sur le port 4173 |
+| `npm run test:e2e:a11y` | Lance les contrôles de navigation et d’accessibilité du scénario 06 |
+| `npm run test:e2e:coverage` | Mesure la couverture Istanbul des scénarios avec interception HTTP |
 
 ## Tests end-to-end
 
-La suite tourne avec `--mode test` : le fichier `.env.test` force le mock,
-donc **aucun back-end n'est nécessaire**.
+Les deux suites fonctionnent sans serveur NestJS. Les scripts fixent le mode de Vite
+pour chaque suite, quelle que soit la configuration locale.
 
-```
-cypress/
-├── e2e/
-│   ├── auth.cy.ts    # inscription, connexion, doublons, focus
-│   ├── share.cy.ts   # lien public, mot de passe, fichier expiré
-│   ├── files.cy.ts   # filtres, suppression, tiroir mobile
-│   └── a11y.cy.ts    # axe-core : WCAG 2.0/2.1/2.2 A et AA
-└── support/
-    ├── commands.ts   # signup, login, signOut, visitSpa, checkA11y
-    └── e2e.ts
-```
-
-Remarques :
-
-- Le mock est **en mémoire** : les commandes évitent les rechargements
-  (`visitSpa` utilise `history.pushState` + `popstate`).
-- `checkA11y` échoue uniquement sur les violations d'impact
-  `serious` ou `critical`.
-- Les captures d'échec vont dans `cypress/screenshots` (ignoré par Git).
+- Les fichiers numérotés de 01 à 10 utilisent `cy.intercept` avec `VITE_USE_MOCK=false`.
+- Les fichiers `auth.cy.ts`, `files.cy.ts`, `share.cy.ts` et `a11y.cy.ts` utilisent le mock en mémoire.
+  La commande `cy.signup` crée le compte puis se connecte sans recharger la page.
+- Pour ouvrir Cypress en mode interactif, lancer `npm run dev:e2e` puis `npm run cy:open`
+  dans un second terminal. Pour le mode simulé, utiliser `npm run dev:test` puis
+  `npx cross-env DATASHARE_E2E=mock cypress open`.
+- Les captures d’échec sont dans `cypress/screenshots` et le rapport de couverture dans `coverage/`.
 
 Tests manuels complémentaires : voir [`ACCESSIBILITE.md`](./ACCESSIBILITE.md).

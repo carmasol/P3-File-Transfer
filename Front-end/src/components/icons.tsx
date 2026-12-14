@@ -1,7 +1,15 @@
+/**
+ * Icônes SVG inline (aucune dépendance externe).
+ *
+ * Toutes sont décoratives : `aria-hidden` et `focusable=false` évitent
+ * qu'elles soient annoncées ou tabulées. Un libellé accessible doit être
+ * fourni par le composant parent (bouton avec `aria-label`, texte sr-only…).
+ */
 import type { SVGProps } from 'react'
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
 
+/** Attributs SVG communs (viewBox, trait, taille). */
 function base({ size = 16, ...props }: IconProps): SVGProps<SVGSVGElement> {
   return {
     width: size,
@@ -39,6 +47,7 @@ export function CloudDownloadIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Fichier générique. */
 export function FileIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -48,6 +57,7 @@ export function FileIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Corbeille (suppression). */
 export function TrashIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -59,6 +69,7 @@ export function TrashIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Flèche de téléchargement. */
 export function DownloadIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -69,6 +80,7 @@ export function DownloadIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Horloge (expiration). */
 export function ClockIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -78,6 +90,7 @@ export function ClockIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Information (callout informatif). */
 export function InfoIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -87,6 +100,7 @@ export function InfoIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Triangle d'avertissement. */
 export function WarningIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -96,6 +110,7 @@ export function WarningIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Alerte (callout d'erreur). */
 export function AlertIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -105,6 +120,7 @@ export function AlertIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Copie dans le presse-papiers. */
 export function CopyIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -114,6 +130,7 @@ export function CopyIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Menu hamburger. */
 export function MenuIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -122,6 +139,7 @@ export function MenuIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Fermeture (croix). */
 export function CloseIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -130,6 +148,7 @@ export function CloseIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Profil utilisateur. */
 export function UserIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>
@@ -139,6 +158,7 @@ export function UserIcon({ size, ...props }: IconProps) {
   )
 }
 
+/** Cadenas (protection par mot de passe). */
 export function LockIcon({ size, ...props }: IconProps) {
   return (
     <svg {...base({ size, ...props })}>

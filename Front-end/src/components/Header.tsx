@@ -4,6 +4,7 @@ import { MenuIcon, UserIcon } from './icons'
 import { useAuth } from '../context/useAuth'
 import './header.css'
 
+/** Barre supérieure publique : logo, utilisateur connecté ou bouton de connexion. */
 type HeaderProps = {
   /** Menu hamburger affiché sur mobile (espace privé) */
   onMenu?: () => void
@@ -13,11 +14,13 @@ type HeaderProps = {
   hideAction?: boolean
 }
 
+/** En-tête commun aux pages publiques et à l'espace personnel. */
 export function Header({ onMenu, menuOpen = false, hideAction = false }: HeaderProps) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
   const handleLogout = () => {
+    // Déconnexion locale puis retour à l'accueil public.
     signOut()
     navigate('/')
   }
@@ -46,10 +49,15 @@ export function Header({ onMenu, menuOpen = false, hideAction = false }: HeaderP
           <div className="header__actions">
             {user ? (
               <>
-                <span className="header__user" title={user.email}>
+                {/* L'email sert d'accès direct à l'historique des fichiers. */}
+                <Link
+                  to="/mes-fichiers"
+                  className="header__user header__user--link"
+                  title={`Mes fichiers — ${user.email}`}
+                >
                   <UserIcon size={16} />
-                  {user.name ?? user.email.split('@')[0]}
-                </span>
+                  <span>{user.email}</span>
+                </Link>
                 <Button variant="dark" size="sm" onClick={handleLogout}>
                   Déconnexion
                 </Button>

@@ -8,10 +8,17 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dev:test": "vite --mode test --port 4173 --strictPort",
+    "dev:test": "cross-env VITE_USE_MOCK=true vite --mode test --port 4173 --strictPort",
+    "dev:e2e": "cross-env VITE_USE_MOCK=false vite --port 5173 --strictPort",
     "cy:open": "cypress open",
     "cy:run": "cypress run",
-    "test:e2e": "start-server-and-test dev:test http://localhost:4173 cy:run"
+    "cy:mock": "cross-env DATASHARE_E2E=mock cypress run",
+    "test:e2e": "npm run test:e2e:api && npm run test:e2e:mock",
+    "test:e2e:api": "start-server-and-test dev:e2e http://localhost:5173 cy:run",
+    "test:e2e:mock": "start-server-and-test dev:test http://localhost:4173 cy:mock",
+    "test:e2e:ci": "npm run test:e2e",
+    "test:e2e:a11y": "start-server-and-test dev:e2e http://localhost:5173 \"cypress run --spec cypress/e2e/06-navigation-a11y.cy.ts\"",
+    "test:e2e:coverage": "cross-env VITE_COVERAGE=true start-server-and-test dev:e2e http://localhost:5173 cy:run"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -20,15 +27,22 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cypress/code-coverage": "^4.1.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "axe-core": "^4.14.1",
+    "cross-env": "^10.1.0",
     "cypress": "^16.4.0",
+    "nyc": "^18.0.0",
     "oxlint": "^1.90.0",
     "start-server-and-test": "^3.0.13",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6"
+    "vite": "^8.3.6",
+    "vite-plugin-istanbul": "^9.0.1"
+  },
+  "allowScripts": {
+    "cypress@16.4.0": true
   }
 }

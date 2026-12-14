@@ -1,3 +1,7 @@
+/* ============================================================
+   En-tête public (logo, utilisateur, connexion)
+   ============================================================ */
+
 .header {
   padding: var(--space-4) var(--space-5);
 }
@@ -53,6 +57,27 @@
   white-space: nowrap;
 }
 
+/* L'email est un lien vers « Mes fichiers » : pastille discrète au survol. */
+.header__user--link {
+  max-width: 170px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.header__user--link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header__user--link:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* ---- Desktop ---- */
 @media (min-width: 768px) {
   .header {
     padding: var(--space-5) var(--space-8);
@@ -61,6 +86,10 @@
   .header__logo {
     margin-left: 0;
     font-size: var(--text-xl);
+  }
+
+  .header__user--link {
+    max-width: 240px;
   }
 
   .header__burger {

@@ -25,7 +25,7 @@ describe('Mes fichiers', () => {
     cy.contains('button', 'Expiré').click()
     cy.get('.filerow').should('have.length', 1)
     cy.contains('.filerow', 'vacances_amsterdam.mp4').should('be.visible')
-    cy.contains("il n'est plus stocké chez nous").should('be.visible')
+    cy.get('.filerow--expired .filerow__status').should('have.text', 'Expiré')
 
     cy.contains('button', 'Tous').click()
     cy.get('.filerow').should('have.length', 3)

@@ -1,5 +1,6 @@
 /** Helpers de formatage. */
 
+/** Formate un nombre d'octets en unités lisibles (fr-FR, base 1024). */
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 o'
   const units = ['o', 'Ko', 'Mo', 'Go']
@@ -13,6 +14,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Date courte au format français : 30/11/2026. */
+/** Formate une date ISO au format court français (30/11/2026). */
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '—'
@@ -23,6 +25,10 @@ export function formatDate(iso: string): string {
   }).format(date)
 }
 
+/**
+ * Décrit le temps restant avant expiration, en jours ou en heures.
+ * Sert uniquement à l'affichage : la vérité reste la date renvoyée par l'API.
+ */
 export function formatExpiry(expiresAt: string): string {
   const diff = new Date(expiresAt).getTime() - Date.now()
   if (diff <= 0) return 'Expiré'
@@ -39,12 +45,22 @@ export function formatExpiry(expiresAt: string): string {
   return 'Expire bientôt'
 }
 
+/**
+ * Tronque un texte au milieu pour préserver le début et l'extension.
+ * Le nom complet reste disponible via un titre ou un texte `sr-only`.
+ */
 export function truncateMiddle(text: string, max = 28): string {
   if (text.length <= max) return text
   const half = Math.floor((max - 1) / 2)
   return `${text.slice(0, half)}…${text.slice(-half)}`
 }
 
+/**
+ * Copie un texte dans le presse-papiers.
+ *
+ * @returns `true` en cas de succès, `false` si l'API est indisponible ou
+ * refusée (contexte non sécurisé, permission navigateur…).
+ */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)

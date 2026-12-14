@@ -1,3 +1,9 @@
+/**
+ * Écran de création de compte.
+ *
+ * Mêmes règles de validation que la connexion, plus la confirmation du mot
+ * de passe (validation croisée gérée par `signupSchema`).
+ */
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -6,12 +12,14 @@ import { Button } from '../components/Button'
 import { Callout } from '../components/Callout'
 import { Input } from '../components/Form'
 import { useAuth } from '../context/useAuth'
-import { signupSchema, toFieldErrors } from '../lib/schemas/auth'
+import { errorMessage, toAppError } from '../api/errors'
+import { mapServerFieldErrors, signupSchema, toFieldErrors } from '../lib/schemas/auth'
 import type { FieldErrors } from '../lib/schemas/auth'
 import './auth.css'
 
+/** Formulaire d'inscription contrôlé. */
 export function Signup() {
-  const { signUp } = useAuth()
+  const { register } = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -30,6 +38,7 @@ export function Signup() {
     if (!result.success) {
       const errors = toFieldErrors(result.error)
       setFieldErrors(errors)
+      // Focus sur le premier champ à corriger (ordre du formulaire).
       const firstInvalid = (['email', 'password', 'confirm'] as const).find((field) => errors[field])
       if (firstInvalid) document.getElementById(`signup-${firstInvalid}`)?.focus()
       if (!Object.keys(errors).length) {
@@ -41,10 +50,30 @@ export function Signup() {
 
     setBusy(true)
     try {
-      await signUp(result.data.email, result.data.password)
-      navigate('/mes-fichiers')
+      await register(result.data.email, result.data.password)
+      // Compte créé : on renvoie vers la connexion (email prérempli).
+      navigate('/login', {
+        replace: true,
+        state: { registered: true, email: result.data.email },
+      })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Création du compte impossible.')
+      const appError = toAppError(err)
+
+      // Erreurs de validation serveur : rattachement aux champs concernés.
+      if (appError.kind === 'validation') {
+        const details = appError.details as { message?: unknown } | undefined
+        const serverErrors = mapServerFieldErrors(details?.message)
+        if (Object.keys(serverErrors).length > 0) {
+          setFieldErrors(serverErrors)
+          const firstInvalid = (['email', 'password', 'confirm'] as const).find(
+            (field) => serverErrors[field],
+          )
+          if (firstInvalid) document.getElementById(`signup-${firstInvalid}`)?.focus()
+          return
+        }
+      }
+
+      setError(errorMessage(err))
     } finally {
       setBusy(false)
     }

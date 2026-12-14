@@ -1,3 +1,9 @@
+/**
+ * Champs de formulaire accessibles (label, aide, erreur).
+ *
+ * `aria-describedby` relie le champ à son aide et/ou à son message d'erreur
+ * pour que les lecteurs d'écran annoncent le contexte (WCAG 3.3.1 / 3.3.2).
+ */
 import type { InputHTMLAttributes, SelectHTMLAttributes } from 'react'
 import './form.css'
 
@@ -8,6 +14,7 @@ type FieldA11yProps = {
   hint?: string
 }
 
+/** Construit la liste des ids référencés par `aria-describedby`. */
 function describedBy(id: string | undefined, hasError: boolean, hint?: string): string | undefined {
   if (!id) return undefined
   const ids = [hasError ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean)
@@ -19,6 +26,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> &
     label?: string
   }
 
+/** Champ texte avec label, aide persistante et erreur de validation. */
 export function Input({ label, id, className = '', error, hint, required, ...rest }: InputProps) {
   const helpId = hint && id ? `${id}-hint` : undefined
   return (
@@ -55,6 +63,7 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
     label?: string
   }
 
+/** Liste déroulante avec label, aide et erreur (mêmes garanties que `Input`). */
 export function Select({ label, id, className = '', error, hint, required, children, ...rest }: SelectProps) {
   const helpId = hint && id ? `${id}-hint` : undefined
   return (

@@ -1,3 +1,7 @@
+/* ============================================================
+   Page de téléversement (dépôt, aperçu, succès)
+   ============================================================ */
+
 .upload {
   align-items: stretch;
   gap: var(--space-6);
@@ -124,6 +128,7 @@
   gap: var(--space-2);
 }
 
+/* ---- Formulaire et actions ---- */
 .upload__hint {
   display: flex;
   align-items: center;
@@ -134,6 +139,7 @@
   color: var(--color-muted);
 }
 
+/* ---- Desktop ---- */
 @media (min-width: 768px) {
   .upload {
     justify-content: center;

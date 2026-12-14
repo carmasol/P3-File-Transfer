@@ -9,6 +9,7 @@
  */
 import { z } from 'zod'
 
+/** Email normalisé (trim + minuscules) et validé. */
 export const emailSchema = z
   .string()
   .trim()
@@ -16,10 +17,12 @@ export const emailSchema = z
   .min(1, 'L’email est requis.')
   .pipe(z.email('Format d’email invalide.'))
 
+/** Mot de passe : 8 caractères minimum (même règle que le back-end). */
 export const passwordSchema = z
   .string()
   .min(8, 'Le mot de passe doit contenir au moins 8 caractères.')
 
+/** Inscription : email, mot de passe et confirmation identique. */
 export const signupSchema = z
   .object({
     email: emailSchema,
@@ -31,6 +34,7 @@ export const signupSchema = z
     path: ['confirm'],
   })
 
+/** Connexion : email valide, mot de passe non vide (pas de règle de longueur). */
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Le mot de passe est requis.'),
@@ -49,5 +53,33 @@ export function toFieldErrors(error: z.ZodError): FieldErrors {
       errors[field] ??= issue.message
     }
   }
+  return errors
+}
+
+/**
+ * Rattache au mieux des messages de validation serveur (tableau NestJS) aux
+ * champs du formulaire. Les messages non identifiables restent au niveau global.
+ */
+export function mapServerFieldErrors(messages: unknown): FieldErrors {
+  const errors: FieldErrors = {}
+  const list = Array.isArray(messages)
+    ? messages
+    : typeof messages === 'string'
+      ? [messages]
+      : []
+
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue
+    const value = raw.toLowerCase()
+
+    if (value.includes('correspond') || value.includes('confirmation')) {
+      errors.confirm ??= raw
+    } else if (value.includes('email') || value.includes('courriel')) {
+      errors.email ??= raw
+    } else if (value.includes('mot de passe') || value.includes('password')) {
+      errors.password ??= raw
+    }
+  }
+
   return errors
 }
