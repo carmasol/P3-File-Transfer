@@ -162,7 +162,7 @@ La collecte Istanbul du front-end est configurée dans Vite et Cypress (`vite-pl
 | AUTH-05 | `/auth/me` est inaccessible sans JWT et renvoie l’utilisateur avec un jeton valide. | Automatisée : route HTTP. |
 | FILE-01 | Un dépôt sans fichier est refusé ; un dépôt valide renvoie un lien de partage et une expiration. | Automatisée : contrôleur et route HTTP. |
 | FILE-02 | Un seul fichier peut être envoyé par requête et la limite de taille est de 1 Go. | À vérifier sur l’intercepteur HTTP et le parcours réel ; éviter de créer un fichier de 1 Go en test manuel si une vérification automatisée ciblée suffit. |
-| FILE-03 | La durée par défaut vaut 7 jours ; les durées de 1 à 30 jours sont valides et les valeurs hors limites sont rejetées. | Automatisée : règles et service. |
+| FILE-03 | La durée par défaut vaut 7 jours ; les durées de 1 à 7 jours sont valides et les valeurs hors limites sont rejetées. | Automatisée : règles et service. |
 | FILE-04 | Le mot de passe de partage est facultatif ; s’il est défini, il n’est jamais stocké en clair et sa longueur ne dépasse pas 128 caractères. | Automatisée : règles et service. |
 | FILE-05 | Le propriétaire voit ses fichiers et peut les supprimer ; un autre compte ne peut ni les consulter dans son espace ni les supprimer. | Automatisée : service et routes HTTP. |
 | SHARE-01 | Un jeton mal formé, forgé ou associé à un fichier supprimé est rejeté. | Automatisée : service et route HTTP. |
