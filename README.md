@@ -7,7 +7,7 @@ DataShare est une application web de transfert et de partage temporaire de fichi
 
 - Création de compte et connexion par adresse e-mail et mot de passe.
 - Dépôt d’un fichier à la fois, jusqu’à **1 Go**.
-- Durée de conservation configurable (par défaut : **7 jours**, maximum : **30 jours**).
+- Durée de conservation configurable (par défaut : **7 jours**, maximum : **7 jours**).
 - Protection facultative du lien par mot de passe.
 - Page publique de partage et téléchargement du fichier.
 - Espace personnel pour retrouver et supprimer ses fichiers.
