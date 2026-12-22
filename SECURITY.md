@@ -28,7 +28,8 @@ DataShare traite notamment :
 | Domaine | Protection observée |
 | --- | --- |
 | Authentification | Guard JWT global ; les routes restent privées par défaut, sauf celles marquées `@Public()`. L’identité est rechargée depuis la base à chaque requête protégée. |
-| Mots de passe de compte | `PasswordHasher` pour hacher et vérifier les mots de passe ; aucun mot de passe de compte en clair n’est écrit dans la base par le service d’authentification. Inscription : 8 à 128 caractères. |
+|| Mots de passe de compte | Le service `PasswordHasher` de `@nestjs/authentication` utilise l'algorithme scrypt avec un sel aléatoire pour hacher les mots de passe. Les empreintes sont enregistrées dans PostgreSQL. La méthode `verify()` permet de vérifier les identifiants lors de la connexion. Le mot de passe doit contenir entre 8 et 128 caractères lors de l'inscription. |
+| Mots de passe des fichiers | Les mots de passe facultatifs des fichiers sont également hachés avec scrypt via `PasswordHasher`. Seule l'empreinte est enregistrée dans le champ `accessPasswordHash`. Le mot de passe est vérifié lors du téléchargement. |
 | Réponses de connexion | Message d’échec identique pour une adresse inconnue et un mauvais mot de passe ; vérification d’un hash factice si le compte n’existe pas. |
 | JWT | Jeton Bearer signé, avec émetteur et audience définis ; durée par défaut de 7 jours. Aucun jeton de renouvellement n’est émis. |
 | Liens de partage | Jeton signé par HMAC-SHA-256 ; vérification en temps constant ; seul le hash SHA-256 du jeton est conservé en base. |
@@ -38,6 +39,57 @@ DataShare traite notamment :
 | Historique | L’adresse IP n’est pas enregistrée en clair ; le code produit une empreinte HMAC tronquée à partir de `SHARE_SECRET`. Cette empreinte demeure stable pour une même IP et une même clé. |
 | Nettoyage | Une tâche planifiée tente chaque heure de supprimer les fichiers expirés du stockage puis de la base. |
 | Développement local | PostgreSQL et MinIO dans `compose.yaml` écoutent sur `127.0.0.1`, plutôt que sur toutes les interfaces réseau. |
+
+## Hachage et protection des mots de passe
+
+### Algorithme utilisé
+
+DataShare utilise l'algorithme scrypt fourni par le service
+`PasswordHasher` du module `@nestjs/authentication`.
+
+Cette implémentation repose sur la fonction scrypt du module
+natif `node:crypto`.
+
+### Justification du choix technologique
+
+Le hachage permet d'éviter le stockage des mots de passe
+en clair dans la base de données.
+
+L'algorithme scrypt utilise des ressources de calcul et de mémoire
+afin d'augmenter le coût des tentatives de recherche de mots
+de passe par force brute.
+
+Un sel aléatoire est généré pour chaque hachage afin que deux
+mots de passe identiques produisent des empreintes différentes.
+
+### Fonctionnement lors de l'inscription
+
+1. Réception des informations de l'utilisateur.
+2. Validation des données avec Zod.
+3. Hachage du mot de passe avec `PasswordHasher.hash()`.
+4. Enregistrement de l'empreinte dans PostgreSQL via Prisma.
+
+### Fonctionnement lors de la connexion
+
+1. Recherche du compte utilisateur dans PostgreSQL.
+2. Vérification du mot de passe avec `PasswordHasher.verify()`.
+3. Vérification de la nécessité d'un nouveau hachage.
+4. Génération d'un JWT lorsque l'authentification réussit.
+
+### Protection des fichiers
+
+Lorsqu'un utilisateur protège un fichier par un mot de passe,
+celui-ci est également haché avec scrypt avant son enregistrement
+dans la base de données.
+
+### Localisation dans le code source
+
+| Fichier | Responsabilité |
+| --- | --- |
+| `Back-end/src/auth/auth.service.ts` | Hachage et vérification des mots de passe des comptes |
+| `Back-end/src/files/files.service.ts` | Hachage et vérification des mots de passe des fichiers |
+| `Back-end/src/auth/dto/auth.dto.ts` | Validation des données d'authentification |
+| `Back-end/prisma/schema.prisma` | Définition des champs de stockage des empreintes |
 
 ## Limites et actions requises avant production
 
