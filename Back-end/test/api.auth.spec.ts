@@ -124,8 +124,4 @@ describe('API — authentification (e2e)', () => {
             email: userRow().email,
         });
     });
-
-    it('sert la racine publique', async () => {
-        await ctx.http().get('/').expect(200).expect('Hello World!');
-    });
 });

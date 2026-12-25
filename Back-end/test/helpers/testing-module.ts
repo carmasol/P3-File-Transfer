@@ -12,8 +12,6 @@ import {
 import { InMemoryDisk, StorageModule } from '@nestjs/storage';
 import request from 'supertest';
 
-import { AppController } from '../../src/app.controller';
-import { AppService } from '../../src/app.service';
 import { AuthModule } from '../../src/auth/auth.module';
 import { FilesModule } from '../../src/files/files.module';
 import { PrismaModule } from '../../src/prisma/prisma.module';
@@ -75,9 +73,7 @@ export async function createTestApp(): Promise<TestContext> {
             AuthModule,
             FilesModule,
         ],
-        controllers: [AppController],
         providers: [
-            AppService,
             // Même validation Zod que la production (@Body({ schema })).
             { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
             Reflector,

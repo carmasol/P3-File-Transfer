@@ -21,7 +21,14 @@
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "load:seed": "node loadtests/seed.mjs",
+    "load:smoke": "k6 run --summary-export=loadtests/results/smoke.json loadtests/k6/smoke.js",
+    "load:lecture": "k6 run --summary-export=loadtests/results/lecture.json loadtests/k6/lecture.js",
+    "load:download": "k6 run --summary-export=loadtests/results/telechargement.json loadtests/k6/telechargement.js",
+    "load:upload": "k6 run --summary-export=loadtests/results/upload.json loadtests/k6/upload.js",
+    "load:auth": "k6 run --summary-export=loadtests/results/auth.json loadtests/k6/auth.js",
+    "load:mixte": "k6 run --summary-export=loadtests/results/mixte.json loadtests/k6/mixte.js"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",

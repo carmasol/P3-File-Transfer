@@ -7,9 +7,6 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { StorageModule } from '@nestjs/storage';
 import { createObserveModule } from '@nestjs/observe';
 
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-
 import { PrismaModule } from './prisma/prisma.module';
 import { DatabaseCheckModule } from './database-check/database-check.module';
 import { AuthModule } from './auth/auth.module';
@@ -67,10 +64,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     FilesModule,
   ],
-
-  controllers: [AppController],
   providers: [
-    AppService,
     // Valide les corps annotés avec @Body({ schema }) (Zod).
     { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
   ],
