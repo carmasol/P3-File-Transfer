@@ -1,128 +1,159 @@
-# PERF.md — Plan de performance DataShare
+# DataShare · Mesures de performance
 
-> **État :** plan de mesure et objectifs initiaux. Aucun résultat de benchmark ni budget chiffré existant n’a été trouvé dans le dépôt lors de la rédaction. Les seuils proposés ci-dessous restent à confirmer après une première mesure sur l’environnement cible ; ils ne signifient pas que ces niveaux sont déjà atteints.
+[Installation](README.md) · [Tests fonctionnels](TESTING.md) · [Exploitation](MAINTENANCE.md) · [Scénarios k6](Back-end/loadtests/k6)
 
-## 1. Objectifs
+## Résultats de la campagne locale du 25 décembre 2026
 
-Mesurer le temps de réponse de l’API, la capacité à téléverser et télécharger des fichiers, la consommation de ressources et la rapidité de l’interface. Les mesures doivent permettre de comparer les versions dans des conditions reproductibles et de repérer les régressions avant livraison.
+Les six scénarios k6 totalisent **18 884 requêtes HTTP**. Le compte rendu indique **0 % d’échecs HTTP** pour chacun d’eux. Le scénario de lecture monte jusqu’à 50 utilisateurs virtuels et son p95 sur toute la série est de **12,6 ms**. La connexion isolée atteint 5 utilisateurs virtuels et présente un p95 de **519 ms**. Les charges et les opérations diffèrent entre ces deux essais.
 
-## 2. Éléments du projet qui influencent les performances
+**Origine des chiffres.** Les mesures proviennent du compte rendu de campagne. Les scripts et seuils ont été relus sur [`adc84a8`](https://github.com/carmasol/P3-File-Transfer/tree/adc84a87b423e63ab51880b44fea9fcd5560f0bc/Back-end/loadtests). Le compte rendu ne précise pas le commit exact de l’exécution et ne contient pas les exports JSON bruts. Le dépôt [ignore ces exports](.gitignore). Les résultats ci-dessous décrivent cette machine et ce jeu de données.
 
-- Le back-end NestJS utilise Prisma et PostgreSQL.
-- Les fichiers sont envoyés vers MinIO via `uploadToDisk` et renvoyés au téléchargement via `serveFile`. Le code utilise un flux de stockage plutôt qu’un chargement volontaire du fichier complet en mémoire ; la consommation réelle doit quand même être mesurée avec le stockage et le proxy de déploiement.
-- La taille maximale d’un dépôt est de **1 Go**, avec un seul fichier par requête.
-- `GET /files/mine` récupère toute la liste du compte en une seule requête, puis la trie par date. Le schéma indexe `userId`, mais ne définit pas d’index composé `userId` + `uploadedAt` ni de pagination.
-- La purge horaire charge les fichiers expirés puis les traite séquentiellement. Un grand retard de purge peut augmenter sa durée et les appels vers MinIO.
-- L’interface est une application React/Vite. Aucun budget de taille de bundle, script Lighthouse ou test de performance front-end n’est configuré dans les scripts actuels.
-- Le mode mock est actif par défaut dans le front-end ; les mesures de bout en bout doivent être faites avec `VITE_USE_MOCK=false` pour mesurer l’API réelle.
+### Conditions
 
-## 3. Environnement de mesure
+- Une instance NestJS compilée, sur `http://localhost:3100`, sans TLS ni proxy inverse, avec Observe désactivé pour la mesure.
+- PostgreSQL 18 et MinIO locaux sous Docker. Base `datashare_loadtest` et bucket `datashare-loadtest` réservés aux essais.
+- Au départ, 50 comptes, 1 000 fichiers de 1 Kio et 5 fichiers de 5 Mio, dont 200 partages protégés parmi les petits fichiers.
+- Scénarios exécutés l’un après l’autre. Les paliers montent vers les cibles indiquées puis redescendent. Le pic de 50 utilisateurs ne dure pas cinq minutes.
 
-Effectuer les mesures sur un environnement de développement dédié ou de préproduction, jamais en générant de la charge sur la production.
+| Scénario | Utilisateurs virtuels | Durée prévue | Requêtes | Req/s | Moyenne | p95 HTTP | Échecs HTTP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Vérification rapide](Back-end/loadtests/k6/smoke.js) | 1 | 30 s | 91 | 2,9 | 11,7 ms | 12 ms | 0 % |
+| [Lecture](Back-end/loadtests/k6/lecture.js) | 20 → 50 | 5 min | 8 346 | 27,2 | 12,1 ms | 12,6 ms | 0 % |
+| [Connexion](Back-end/loadtests/k6/auth.js) | 3 → 5 | 1 min 40 s | 208 | 2,06 | 455 ms | 519 ms | 0 % |
+| [Téléchargement](Back-end/loadtests/k6/telechargement.js) | 10 → 30 | 2 min | 1 569 | 13,0 | 146 ms | 637 ms | 0 % |
+| [Dépôt de 256 Kio](Back-end/loadtests/k6/upload.js) | 3 → 8 | 2 min | 471 | 3,8 | 63 ms | 119 ms | 0 % |
+| [Parcours mixte](Back-end/loadtests/k6/mixte.js) | 20 → 50 | 5 min | 8 199 | 26,7 | 31 ms | 48 ms | 0 % |
 
-Consigner avant chaque campagne :
+Les compteurs portent sur les requêtes HTTP, y compris les connexions préparatoires pour les scénarios qui appellent [`loginMany`](Back-end/loadtests/k6/lib/auth.js). Un scénario peut produire plusieurs requêtes par itération. Les 471 requêtes du scénario de dépôt ne correspondent donc pas nécessairement à 471 fichiers créés.
 
-- commit testé et date ;
-- version de Node.js, npm, PostgreSQL, Prisma et MinIO ;
-- configuration CPU, mémoire, stockage et réseau de la machine ;
-- mode de déploiement (local, conteneurs, hébergement) et nombre d’instances ;
-- nombre et taille des enregistrements de test ;
-- état du cache et présence éventuelle d’autres processus ;
-- outil, version, paramètres et durée de la campagne.
+**Point à vérifier.** Les deux tableaux de la campagne indiquent 48 ms pour le p95 mixte. Un commentaire isolé mentionne 28 ms. La valeur de 48 ms est retenue provisoirement, à confirmer dans `mixte.json`. Le p99 mixte n’a pas été communiqué.
 
-Démarrer PostgreSQL et MinIO selon les instructions du [`README.md`](README.md), puis lancer l’API et le front-end avec `VITE_USE_MOCK=false`. Utiliser des comptes, fichiers et mots de passe jetables. Nettoyer les données créées après chaque campagne.
+## Comprendre les indicateurs et les seuils
 
-### Outil de charge
+Le **p95** correspond au temps en dessous duquel se situent environ 95 % des durées observées. Le p99 renseigne sur les requêtes les plus lentes. Le débit `http_reqs` mesure le nombre de requêtes par seconde sous la charge choisie. Il dépend aussi des pauses entre les itérations.
 
-Aucun outil de charge ni script de benchmark n’est actuellement inclus dans les `package.json`. Pour une campagne HTTP, utiliser un générateur de charge installé hors des dépendances du projet, par exemple [k6](https://grafana.com/docs/k6/latest/). Garder le script, sa configuration et son résultat associés au commit évalué ; ne pas ajouter de dépendance de charge à l’application sans besoin validé.
+| Script npm | Condition sur les durées, en ms | Condition sur `http_req_failed` | Lecture du résultat |
+| --- | --- | --- | --- |
+| `load:smoke` | p95 < 500 | = 0 % | 12 ms, seuil respecté |
+| `load:lecture` | p95 < 300 et p99 < 800 | < 1 % | 12,6 ms et 51 ms, seuils respectés |
+| `load:auth` | p95 < 2 000 | < 2 % | 519 ms, seuil respecté |
+| `load:download` | p95 du **TTFB** < 800 | < 1 % | 632 ms avant le premier octet, seuil respecté |
+| `load:upload` | p95 < 3 000 | < 1 % | 119 ms, seuil respecté |
+| `load:mixte` | p95 < 500 et p99 < 1 500 | < 1 % | p95 sous le seuil. Succès du p99 rapporté, valeur à confirmer. |
 
-## 4. Scénarios de mesure
+Ces critères reprennent `options.thresholds` des scripts. Les anciens objectifs à 10 utilisateurs virtuels ne correspondent pas aux profils réellement exécutés. Pour le téléchargement, le seuil porte sur `http_req_waiting`, temps avant le premier octet. Les **637 ms** du tableau correspondent à `http_req_duration`, qui inclut la réception du corps.
 
-| Scénario | Parcours | Mesures à recueillir |
-| --- | --- | --- |
-| API de lecture | `GET /files/mine` avec JWT valide et un jeu de données contrôlé | médiane, p95, p99, débit, erreurs HTTP, durée SQL, mémoire Node et volume de lignes retournées |
-| Authentification | `POST /auth/login` avec compte de test | médiane, p95, p99, taux d’erreur et CPU ; le hachage du mot de passe peut être coûteux et doit être mesuré séparément |
-| Dépôt petit fichier | `POST /files` avec un seul fichier de 1 à 10 Mo | durée totale, débit, erreurs, CPU/mémoire API, temps d’écriture PostgreSQL et MinIO |
-| Dépôt volumineux | fichiers de 100 Mo puis test de limite contrôlé | débit soutenu, pic mémoire, espace disque temporaire, durée et comportement à proximité de la limite de 1 Go |
-| Téléchargement | métadonnées puis téléchargement d’un fichier partagé valide | temps jusqu’au premier octet, débit, durée totale, mémoire API, réponses 4xx/5xx et comportement avec mot de passe |
-| Liste importante | `GET /files/mine` avec des comptes possédant progressivement plus de fichiers | croissance de la latence et du temps de tri ; repérer le besoin de pagination ou d’un index composé |
-| Purge | traiter un lot contrôlé de fichiers expirés dans MinIO et PostgreSQL | durée totale, nombre supprimé/échoué, appels stockage, mémoire et journalisation des erreurs |
-| Interface | chargement des routes principales et interactions avec cache froid puis chaud | LCP, INP, CLS, taille compressée des bundles, erreurs navigateur et temps de chargement des données |
+Les vérifications `check()` portent sur la réponse attendue, par exemple un statut `201` et la présence du jeton de partage. Les scripts n’imposent pas de seuil sur `checks`. Lire aussi le nombre de contrôles échoués avant de conclure au succès fonctionnel. Un échec de seuil provoque un code de sortie non nul.
 
-La route publique `/database-check` n’est pas représentative du parcours utilisateur et renvoie des compteurs internes. Ne pas s’en servir comme cible de charge publique.
+### Ce que les scénarios permettent de conclure
 
-## 5. Profils de charge
+- La lecture répartit approximativement les appels entre `GET /files/mine` (70 %), les métadonnées d’un partage (20 %) et `GET /auth/me` (10 %). Le p95 de 12,6 ms agrège ces requêtes.
+- Le scénario mixte vise 72 % de listes, 13 % de métadonnées, 8 % de téléchargements, 5 % de dépôts de 64 Kio et 2 % de connexions.
+- Le téléchargement sélectionne aléatoirement environ 90 % de fichiers de 1 Kio et 10 % de 5 Mio. Mesurer chaque taille séparément pour attribuer un ralentissement.
+- La connexion utilise scrypt, qui consomme du temps processeur et de la mémoire. Le débit observé de 2,06 req/s inclut les pauses du scénario. Une saturation reste à démontrer par des mesures de ressources.
 
-Commencer par une requête isolée pour valider l’environnement et les données, puis augmenter progressivement la charge :
+## Mesures isolées avec un client Node.js
 
-1. **Vérification rapide :** 1 utilisateur virtuel pendant 1 minute.
-2. **Charge nominale initiale :** 10 utilisateurs virtuels pendant 5 minutes, avec des pauses réalistes entre les requêtes.
-3. **Charge soutenue :** augmenter par paliers (par exemple 10, 25, puis 50 utilisateurs) et conserver chaque palier assez longtemps pour observer CPU, mémoire, base de données et stockage.
-4. **Transfert de fichiers :** tester séparément des tailles connues ; ne pas mélanger de gros dépôts avec le test de latence des endpoints JSON.
-5. **Pointe et saturation :** augmenter progressivement jusqu’au premier seuil non respecté, puis arrêter. Utiliser uniquement des données isolées et supprimer les fichiers produits.
+Une série distincte a envoyé une requête à la fois sur le même environnement. Elle permet de citer la latence d’une route précise. Le script ponctuel utilisé pour cette série n’est pas versionné. Les commandes k6 ci-dessous reproduisent la campagne de charge.
 
-Ces volumes sont des points de départ pour le test local, pas une capacité déclarée du produit. Le profil de production doit être fixé à partir de la fréquentation attendue et des ressources réelles.
+| Opération | Appels | Moyenne | Médiane | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /files/mine`, compte avec 20 fichiers | 200 | 7,7 ms | 7,4 ms | **9,8 ms** |
+| `POST /auth/login` | 10 | 400,6 ms | 396,2 ms | **446,6 ms** |
+| `POST /files`, 256 Kio | 10 | 51,3 ms | 47,3 ms | 104,7 ms |
+| `POST /files/share/{token}/download`, 1 Kio | 100 | 11,7 ms | 11,4 ms | 13 ms |
+| Même route, 5 Mio | 10 | 93,6 ms | 92,8 ms | 119,3 ms |
 
-## 6. Objectifs de performance provisoires
+Les séries de dix appels donnent une estimation fragile des percentiles élevés. Augmenter les effectifs et répéter les séries avant de fixer un objectif de production.
 
-Les objectifs HTTP suivants sont des seuils de départ à valider avec le responsable du projet et l’hébergement cible :
+## Rejouer la campagne sous PowerShell
 
-| Indicateur | Objectif initial proposé | Conditions |
-| --- | --- | --- |
-| `GET /files/mine` | p95 ≤ 500 ms | 10 utilisateurs virtuels, base de données de test représentative, hors transfert de fichiers |
-| `POST /auth/login` | p95 ≤ 1 s | 10 utilisateurs virtuels, identifiants de test, CPU non saturé |
-| Erreurs inattendues `5xx` | < 1 % des requêtes | scénario nominal ; exclure les refus fonctionnels attendus `4xx` |
-| Mémoire du back-end | pas de croissance continue après stabilisation | charge soutenue, observer le processus API et les conteneurs séparément |
-| Transfert de fichiers | débit et pic mémoire enregistrés, sans seuil absolu avant baseline | mesurer sur le réseau/stockage ciblé et comparer à la version précédente |
+> **Attention aux données.** [`seed.mjs`](Back-end/loadtests/seed.mjs) vide les tables de la base ciblée et retire les objets du bucket ciblé avant de les remplir. Les contrôles sur le nom `loadtest` complètent la vérification humaine. Utiliser uniquement des ressources locales jetables. Ne jamais viser les données du MVP ou de production.
 
-Pour le front-end, suivre les seuils « bon » des Core Web Vitals au 75e percentile : **LCP ≤ 2,5 s**, **INP ≤ 200 ms** et **CLS ≤ 0,1**. Segmenter mobile et ordinateur et mesurer des pages représentatives. Ces valeurs sont des repères UX généraux, pas des résultats mesurés pour DataShare. Voir [Web Vitals — web.dev](https://web.dev/articles/vitals).
+### 1. Préparer les ressources de test
 
-## 7. Procédure de mesure et comparaison
-
-1. Relever les caractéristiques de la machine et vérifier que l’API, PostgreSQL et MinIO sont sains.
-2. Rejouer le même jeu de données et le même scénario sur la version de référence et la version candidate.
-3. Écarter une courte phase de chauffe et conserver les résultats complets, y compris les erreurs et percentiles.
-4. Répéter chaque scénario au moins trois fois dans des conditions similaires ; comparer la médiane des campagnes et expliquer les écarts.
-5. Lors d’une régression, isoler la ressource dominante : CPU, mémoire, temps SQL, stockage, réseau ou navigateur.
-6. Après toute optimisation, relancer les mêmes scénarios pour confirmer le gain et vérifier qu’aucun parcours fonctionnel n’est dégradé.
-
-Ne pas comparer directement des résultats obtenus sur des machines, des jeux de données ou des configurations différentes sans le préciser.
-
-## 8. Front-end et budget de bundle
-
-Pour analyser la version de production :
+Partir du [MVP installé](README.md), avec les conteneurs locaux démarrés, `Back-end/.env` configuré et [k6 installé](https://grafana.com/docs/k6/latest/set-up/install-k6/). Dans un terminal neuf à la racine du dépôt, relever les versions et le commit.
 
 ```powershell
-cd Front-end
-npm ci
-npm run build
-Get-ChildItem dist\assets -File | Select-Object Name,Length
+Set-Location Back-end
+git rev-parse --short HEAD
+node --version
+k6 version
+docker compose ps -a
 ```
 
-Noter les tailles brutes des fichiers JS/CSS générés et, si possible, les tailles compressées Brotli ou gzip. Vérifier le chargement dans les outils Performance et Network du navigateur avec cache désactivé, sur bureau et sur une connexion mobile simulée.
+Créer la base une seule fois si elle est absente. La commande suivante utilise le compte local du fichier Compose.
 
-Aucun budget de bundle n’est actuellement configuré. Après la première mesure, fixer un budget initial pour le JavaScript initial, le CSS et les médias ; traiter comme régression tout dépassement sans justification. Mesurer aussi les routes `/`, `/login`, `/signup`, `/upload`, `/share/:token` et `/mes-fichiers`.
+```powershell
+docker compose exec -T postgres psql -U datashare -d datashare_db -c "CREATE DATABASE datashare_loadtest"
+```
 
-## 9. État des preuves
+Créer le bucket dédié en réutilisant le service d’initialisation, puis vérifier sa présence dans la console MinIO.
 
-Aucun rapport de benchmark, résultat k6, capture Lighthouse ni budget front-end n’est présent dans l’état du dépôt examiné. Compléter cette fiche après les mesures ; ne pas présenter les objectifs comme des résultats.
+```powershell
+docker compose run --rm --no-deps -e S3_BUCKET=datashare-loadtest minio-init
+```
 
-| Campagne | Commit | Environnement et charge | Résultat API | Résultat upload/download | Résultat front-end | Décision / action |
-| --- | --- | --- | --- | --- | --- | --- |
-| À réaliser | — | — | — | — | — | — |
+### 2. Isoler la configuration et démarrer l’API de charge
 
-Conserver les exports de l’outil de charge, les résultats Lighthouse ou les captures DevTools, ainsi que les journaux utiles. Expurger les JWT, adresses e-mail, chemins privés et secrets avant de partager les preuves.
+Dans ce même terminal, la commande Node reprend l’URL locale de `.env` en remplaçant le nom de la base. Les affectations restent limitées à cette session. Contrôler les noms des cibles avant de charger les données.
 
-## 10. Axes d’amélioration à réévaluer après mesures
+```powershell
+$env:DATABASE_URL = node --env-file=.env -e "const u=new URL(process.env.DATABASE_URL);if(!['localhost','127.0.0.1'].includes(u.hostname))throw Error('Serveur non local');u.pathname='/datashare_loadtest';console.log(u.href)"
+if ($LASTEXITCODE -ne 0 -or !$env:DATABASE_URL) { throw "Configuration de test invalide" }
+$env:PORT = "3100"
+$env:S3_ENDPOINT = "http://127.0.0.1:9000"
+$env:S3_BUCKET = "datashare-loadtest"
+$env:LOADTEST_DATABASE_URL = $env:DATABASE_URL
+$env:LOADTEST_S3_BUCKET = $env:S3_BUCKET
+$env:OBSERVE_APP_KEY = ""
+$env:OBSERVE_APP_SECRET = ""
+([uri]$env:DATABASE_URL).AbsolutePath
+$env:S3_BUCKET
+```
 
-- Ajouter pagination/limite et tri cohérent à `GET /files/mine` si la latence croît avec le nombre de fichiers ; étudier un index composé adapté à la requête réelle.
-- Traiter la purge expirée par lots si le nombre d’objets devient important, sans monopoliser l’API ni déclencher une forte charge sur MinIO.
-- Mesurer la mémoire pendant les transferts 100 Mo et 1 Go, y compris le proxy d’hébergement et le stockage objet.
-- Définir un budget bundle et automatiser les mesures front-end une fois la baseline établie.
-- Ajuster le pool PostgreSQL, les limites d’upload, les timeouts et la concurrence selon les mesures de l’environnement cible, plutôt que sur des valeurs supposées.
+Les deux dernières commandes doivent afficher `/datashare_loadtest` et `datashare-loadtest`. Vérifier également l’hôte et le port locaux. Le serveur et le générateur doivent utiliser le même `SHARE_SECRET`. Lancer les commandes une par une. En cas d’erreur, arrêter la procédure avant toute commande suivante.
 
-## Références
+```powershell
+npm run build
+npx prisma migrate deploy --config ./prisma7.config.ts
+npm run load:seed
+node dist/main
+```
 
-- [Documentation k6 — seuils](https://grafana.com/docs/k6/latest/using-k6/thresholds/) : définir des critères de succès sur les métriques et les percentiles.
-- [Documentation k6 — scénarios](https://grafana.com/docs/k6/latest/using-k6/scenarios/) : configurer différents profils de charge.
-- [Web Vitals](https://web.dev/articles/vitals) : définitions et seuils UX des Core Web Vitals.
+Vérifier le nombre de comptes et de fichiers annoncé par le générateur. Le libellé `database` de `/database-check` est codé en dur. Il ne prouve pas quelle base a été sélectionnée.
+
+### 3. Exécuter un scénario à la fois
+
+Dans un second terminal à la racine, lancer d’abord le test rapide. Si les requêtes échouent, contrôler le port et les données de test avant d’augmenter la charge.
+
+```powershell
+Set-Location Back-end
+$env:BASE_URL = "http://localhost:3100"
+npm run load:smoke
+```
+
+Après validation, exécuter chaque commande séparément et lire son bilan avant de poursuivre.
+
+```powershell
+npm run load:lecture
+npm run load:auth
+npm run load:download
+npm run load:upload
+npm run load:mixte
+Get-ChildItem .\loadtests\results\*.json
+```
+
+### 4. Conserver et comparer les preuves
+
+Les [scripts npm](Back-end/package.json) écrivent `smoke.json`, `lecture.json`, `auth.json`, `telechargement.json`, `upload.json` et `mixte.json` dans `Back-end/loadtests/results/`. Copier les résumés vérifiés avant une nouvelle exécution qui remplacerait les fichiers. Ne jamais joindre `.seed.json`, les jetons, les liens complets ou les secrets.
+
+Conserver pour chaque campagne le commit, les versions, les ressources CPU/RAM, le profil, le volume initial, les percentiles, les échecs HTTP et les contrôles fonctionnels. Les dépôts modifient le volume stocké. Pour une nouvelle série comparable, arrêter l’API de charge et réinitialiser uniquement les ressources de test. Fermer les terminaux dédiés avant de reprendre le développement.
+
+## Avant la production
+
+Rejouer les scénarios en préproduction derrière HTTPS et le proxy cible. Corréler les temps avec le CPU et la mémoire du processus Node, les connexions PostgreSQL, les entrées/sorties MinIO et les exécutions de purge. `docker stats` couvre les conteneurs, tandis que le processus Node lancé sur l’hôte demande une mesure séparée.
+
+Mesurer aussi les gros objets, les listes volumineuses et l’interface dans un navigateur. Les indicateurs d’affichage, d’interactivité et de stabilité visuelle restent à mesurer. Le pic atteint lors de cette campagne ne définit pas la capacité maximale du service.
+
+**Références** · [Métriques k6](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/) · [Seuils](https://grafana.com/docs/k6/latest/using-k6/thresholds/) · [Contrôles fonctionnels](https://grafana.com/docs/k6/latest/using-k6/checks/) · [Guide du dossier de charge](Back-end/loadtests/README.md)

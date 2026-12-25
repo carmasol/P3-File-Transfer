@@ -1,220 +1,116 @@
-# TESTING.md — Plan de tests DataShare
+# DataShare · Tests et recette
 
-## 1\. Objectif
+[Installation](README.md) · [Sécurité](SECURITY.md) · [Performance](PERF.md) · [Maintenance](MAINTENANCE.md)
 
-Ce document décrit les vérifications à effectuer sur DataShare avant une livraison. Il couvre le back-end NestJS, l’interface React, les parcours de partage et les contrôles d’accessibilité. Il distingue les tests automatisés réellement configurés dans le dépôt des tests manuels à réaliser.
+## Bilan du 25 décembre 2026
 
-## 2\. Périmètre et environnement
+Référence du code contrôlé · [`adc84a8`](https://github.com/carmasol/P3-File-Transfer/commit/adc84a87b423e63ab51880b44fea9fcd5560f0bc). Le tableau distingue les exécutions locales des résultats enregistrés dans GitHub Actions.
 
-Le projet comprend :
+| Vérification | Résultat | Ce que couvre la preuve |
+| --- | --- | --- |
+| Jest principal, local | **144/144** dans **18 suites** | Tests unitaires et HTTP, dont authentification, autorisation, partage, nettoyage et gestion des erreurs |
+| Jest E2E NestJS, local | **1/1** | `GET /auth/me` sans jeton renvoie `401` après démarrage de `AppModule` |
+| Cypress, appels interceptés | **94/94** dans 10 fichiers | Interface React avec `cy.intercept`, port 5173 |
+| Cypress, mode mock | **25/25** dans 4 fichiers | Données en mémoire, port 4173, dont « Mes fichiers » avec trois lignes |
+| Compilation et lint, local | Réussis dans les deux dossiers | Serveur compilé et interface construite avec `VITE_USE_MOCK=false` |
+| PostgreSQL isolé, local | Deux migrations appliquées, schéma à jour | Contrôle HTTP de l’API compilée décrit ci-dessous |
+| k6, compte rendu local | Six scénarios, 18 884 requêtes rapportées | Débits, seuils et limites des preuves dans [PERF.md](PERF.md) |
 
-- une API NestJS avec authentification JWT ;  
-- PostgreSQL et Prisma pour les comptes, fichiers et historiques ;  
-- MinIO, compatible S3, pour le stockage privé des fichiers ;  
-- une interface React avec un mode mock activé par défaut ;  
-- une purge planifiée des fichiers expirés, exécutée toutes les heures.
+Les **119 tests Cypress** ont réussi dans [GitHub Actions, exécution nº 14](https://github.com/carmasol/P3-File-Transfer/actions/runs/51835724102). Les totaux Jest et Cypress comptent des scénarios qui peuvent vérifier une même règle à plusieurs niveaux.
 
-Pour lancer le back-end, le `package.json` demande Node.js **24.9 ou supérieur**. Les tests automatisés utilisent des doublures Prisma et un stockage en mémoire : ils ne nécessitent ni conteneur PostgreSQL ni MinIO. Les tests ne montent pas l’`AppModule` de production et n’envoient pas de télémétrie Observe.
+## Choisir la bonne commande
 
-## 3\. Commandes disponibles
+Démarrer depuis le dossier indiqué, après installation des dépendances avec `npm ci`. Pour obtenir la liste des scripts disponibles dans ce dossier, utiliser `npm run`.
 
-### Back-end
-
-Depuis un terminal dans `Back-end` :
+### Back-end · Jest et Supertest
 
 ```powershell
-npm ci
+Set-Location Back-end
 npm run lint
 npm run build
-npm test
-npm run test:cov
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+npm run test:cov -- --runInBand
+```
+
+| Commande | Sélection et objectif |
+| --- | --- |
+| `npm test` | [jest.config.ts](Back-end/jest.config.ts) sélectionne les fichiers `*.spec.ts`. Le périmètre comprend les services et les tests HTTP de `test/api.*.spec.ts`. Voir les [tests de comptes](Back-end/test/api.auth.spec.ts) et [tests de fichiers](Back-end/test/api.files.spec.ts). |
+| `npm run test:e2e` | [jest-e2e.json](Back-end/test/jest-e2e.json) sélectionne uniquement les fichiers `*.e2e-spec.ts`. [Le scénario actuel](Back-end/test/app.e2e-spec.ts) utilise Supertest sur l’application NestJS initialisée. |
+| `npm run test:cov` | Relance la suite principale en mesurant la couverture. Les 144 tests sont les mêmes que ceux de `npm test`. |
+
+L’option `--runInBand` exécute les suites en série. Elle facilite la lecture des erreurs. Pour isoler la purge depuis `Back-end`, lancer `npm test -- --runInBand --runTestsByPath src/files/files-cleanup.service.spec.ts`.
+
+**Correction du démarrage E2E.** Jest cherchait notamment `./internal/class.js` dans les sources TypeScript du client Prisma. `moduleNameMapper` retire le suffixe `.js` des imports relatifs concernés. `setupFiles` charge ensuite [les variables de test](Back-end/test/setup-env.ts), dont `JWT_SECRET`, avant l’initialisation de NestJS. Le scénario vérifie à présent une route protégée. L’ancienne réponse d’accueil `Hello World!` a été retirée.
+
+Les valeurs de test ne remplacent pas les variables déjà présentes dans le terminal. Utiliser une session isolée sans secrets d’exploitation. Pour les tests HTTP de la suite principale, [le module de test](Back-end/test/helpers/testing-module.ts) conserve contrôleurs, gardes, validation et intercepteurs, avec Prisma simulé et `InMemoryDisk`. Le test E2E sans JWT s’arrête au refus d’accès. Ces résultats ne suffisent donc pas à valider un transfert réel.
+
+### Front-end · Cypress et axe-core
+
+Depuis la racine dans un autre terminal, arrêter les serveurs Vite déjà lancés sur 5173 ou 4173. Les commandes de test démarrent elles-mêmes Vite sur des ports fixes.
+
+```powershell
+Set-Location Front-end
+npm run lint
+$env:VITE_USE_MOCK = "false"
+npm run build
 npm run test:e2e
 ```
 
-&nbsp;
+| Commande dans `Front-end` | Périmètre |
+| --- | --- |
+| `npm run test:e2e:api` | Parcours avec réponses HTTP interceptées. Le mock interne est désactivé, mais les appels sont simulés par Cypress. |
+| `npm run test:e2e:mock` | `a11y.cy.ts`, `auth.cy.ts`, `files.cy.ts` et `share.cy.ts` avec le mock interne. |
+| `npm run test:e2e` | Exécute la suite interceptée puis, si elle réussit, la suite mock. |
+| `npm run test:e2e:ci` | Alias utilisé par GitHub Actions pour ces deux suites. |
+| `npm run test:e2e:a11y` | Uniquement `06-navigation-a11y.cy.ts`. Relancer aussi la suite mock pour les badges de statut. |
+| `npm run test:e2e:coverage` | Active l’instrumentation Istanbul sur la suite interceptée. Consulter `Front-end/coverage/` après génération. |
 
-| Commande | Vérification |
-| :---- | :---- |
-| `npm run lint` | Analyse Oxlint avec vérification TypeScript. |
-| `npm run build` | Compilation de l’application NestJS. |
-| `npm test` | Tous les fichiers `*.spec.ts`, dont les tests unitaires et les tests HTTP de `test/api.*.spec.ts`. |
-| `npm run test:cov` | Même suite Jest avec génération du rapport de couverture dans `Back-end/coverage/`. Aucun seuil de couverture n’est configuré dans le fichier Jest actuel. |
-| `npm run test:e2e` | Suite séparée définie par `Back-end/test/jest-e2e.json`, qui sélectionne les fichiers `*.e2e-spec.ts` (actuellement le test de la route racine). |
+En cas d’erreur de démarrage du binaire Cypress, exécuter `npx cypress install` puis `npx cypress verify`. Vérifier également les ports et la [sélection des fichiers](Front-end/cypress.config.ts).
 
-Les tests HTTP de `test/api.auth.spec.ts` et `test/api.files.spec.ts` ont un nom en `.spec.ts` : ils sont donc lancés par `npm test`, pas par la configuration `npm run test:e2e` actuelle.
+### Cas de régression corrigé · contraste du badge « Valide »
 
-### Front-end
+L’[exécution nº 13](https://github.com/carmasol/P3-File-Transfer/actions/runs/51828301068) échouait sur l’espace privé. Le [scénario intercepté](Front-end/cypress/e2e/06-navigation-a11y.cy.ts) affichait une liste vide. Le [scénario mock](Front-end/cypress/e2e/a11y.cy.ts) affichait trois fichiers et déclenchait le contrôle `cy.checkA11y()` sur leurs badges.
 
-Depuis un terminal dans `Front-end` :
+Le [changement de couleur](https://github.com/carmasol/P3-File-Transfer/commit/adc84a87b423e63ab51880b44fea9fcd5560f0bc) remplace `#2e7d4f` par `#266b43` sur le fond `#e3f4ea`. Le contraste calculé passe d’environ **4,42:1 à 5,63:1**, au-dessus du [minimum de 4,5:1 pour ce texte](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). L’exécution nº 14 confirme la correction sans désactiver la règle.
 
-```powershell
-npm ci
-npm run lint
-npm run build
-```
+Compléter les contrôles automatiques par une navigation clavier, la vérification du focus, des annonces d’erreur au lecteur d’écran, du zoom à 200 % et de l’affichage mobile. Les tests automatisés seuls ne certifient pas la conformité WCAG ou RGAA. Voir les [pratiques d’accessibilité](Front-end/ACCESSIBILITE.md).
 
-&nbsp;
+## Couverture de code
 
-### Tests end-to-end avec Cypress
+Résultats de `npm run test:cov -- --runInBand --coverageReporters=text-summary` sur le back-end, sous Node.js 24.24.0.
 
-Cypress est configuré dans `Front-end/cypress.config.ts`. La suite utilise l’application Vite à l’adresse `http://localhost:5173` et intercepte les appels `/api/*` : les tests front-end ne nécessitent donc pas de back-end, de base PostgreSQL ni de MinIO.
+| Indicateur | Éléments exécutés | Couverture |
+| --- | ---: | ---: |
+| Lignes | 296 / 296 | 100 % |
+| Instructions | 315 / 315 | 100 % |
+| Fonctions | 55 / 55 | 100 % |
+| Branches conditionnelles | 167 / 197 | 84,77 % |
 
-Depuis `Front-end` :
+Il reste **30 branches** non exercées. La configuration exclut le code généré, `main.ts`, les modules et les fichiers de tests de la collecte. Aucun seuil bloquant de couverture n’est configuré dans Jest. Pour préparer les prochains cas, ouvrir le rapport HTML produit par la commande de couverture standard dans `Back-end/coverage/`.
 
-```powershell
-# Ouvrir l’interface Cypress pour choisir et lancer les scénarios
-npm run cy:open
+La dernière CI Cypress indique une couverture inconnue. **119/119 est un nombre de tests réussis.** La couverture des sources React reste à mesurer avec la commande dédiée et son [périmètre Istanbul](Front-end/.nycrc.json).
 
-# Exécuter tous les scénarios en mode headless
-npm run cy:run
+## Recette avec les services réels
 
-# Alias de l’exécution headless
-npm run test:e2e
+Le contrôle local sur la version documentée a démarré NestJS compilé et PostgreSQL dans une base isolée. Il a vérifié le contrat OpenAPI de neuf opérations, l’inscription `201`, le doublon `409`, la connexion `200`, `/auth/me` avec et sans jeton, la liste `200`, le dépôt sans session `401`, la suppression d’un identifiant absent `404` et le diagnostic `200`. Ce contrôle n’a pas exercé MinIO.
 
-# Démarrer Vite, attendre qu’il réponde, puis exécuter Cypress (CI)
-npm run test:e2e:ci
+Pour vérifier l’ensemble du parcours, suivre le [démarrage réel](README.md), utiliser deux comptes de test A et B et un petit fichier sans données personnelles. Contrôler dans le navigateur les requêtes vers `/api/` et côté serveur les réponses correspondantes.
 
-# Mesurer la couverture Istanbul et produire le rapport HTML
-npm run test:e2e:coverage
-```
+| Cas | Action | Critère d’acceptation |
+| --- | --- | --- |
+| Identité | Inscrire A, se connecter, recharger puis se déconnecter | Session retrouvée avec JWT valide. Sans jeton, `GET /auth/me` renvoie `401`. |
+| Dépôt | Avec A, déposer un fichier protégé pour un jour | `201`, lien utilisable, ligne `File` liée à A, objet présent dans MinIO. |
+| Validation | Soumettre une durée de 8 jours à l’API, puis un nom d’extension refusée | `400`. Vérifier qu’aucun nouvel objet inutile ne persiste. |
+| Propriété | Avec B, lister ses fichiers puis demander la suppression de celui de A | Le fichier de A est absent de la liste de B. `404` à la suppression, fichier toujours disponible pour A. |
+| Partage | Ouvrir le lien sans session, essayer un mot de passe erroné puis le bon | `401` puis `200`. Comparer les empreintes des fichiers avec `Get-FileHash`. |
+| Suppression | Avec A, supprimer le fichier puis rouvrir le lien | `204`, puis `404`. Vérifier le retrait de l’objet et de la ligne, ainsi que la suppression en cascade de l’historique. |
+| Expiration | Sur une donnée de test arrivée à échéance, vérifier avant et après purge | Avant purge, `expired=true` et téléchargement `410`. Après purge, `404` et objet absent. |
 
-| Scénarios présents | Vérifications couvertes |
-| :---- | :---- |
-| `cypress/e2e/08-errors.cy.ts` | Erreurs réseau et serveur, réponse JSON invalide, expiration de session, erreurs de connexion et de dépôt, expiration de partage, état hors ligne, ErrorBoundary et contrôle axe-core WCAG 2 A/AA sur un état d’erreur. |
-| `cypress/e2e/09-inscription.cy.ts` | Inscription réussie, redirection vers la connexion sans session ouverte, et rejet d’une adresse déjà utilisée. |
-| `cypress/e2e/10-navigation.cy.ts` | Navigation vers « Mes fichiers » depuis l’en-tête et comportement de l’accueil sans connexion. |
+Les [six tests de purge](Back-end/src/files/files-cleanup.service.spec.ts) couvrent le lot vide, l’ordre des suppressions, un échec du stockage, le chevauchement, la libération du verrou et le déclenchement planifié. Le passage horaire en environnement réel reste un contrôle d’exploitation.
 
-En cas d’échec, Cypress prend une capture d’écran (`screenshotOnRunFailure: true`). Les vidéos sont désactivées dans `cypress.config.ts`. Les scénarios utilisent des réponses simulées (`cy.intercept`) : ils valident les parcours et réactions de l’interface, mais ne prouvent pas le bon fonctionnement de l’API réelle. Pour cela, compléter par les tests back-end et la vérification manuelle du parcours complet ci-dessous.
+## Décider d’une livraison
 
-### Vérification manuelle du parcours complet
+Le [workflow E2E](.github/workflows/e2e.yml) utilise Ubuntu et Node.js 22 pour le front-end lors d’un push sur `main` ou `master` et des événements de pull request configurés. En cas d’échec, consulter le premier test en erreur et les captures de `cypress-artifacts`, conservées sept jours si publiées. Jest, les builds, le lint et k6 restent à lancer séparément.
 
-Pour vérifier l’échange réel entre l’interface et l’API :
-
-1. Configurer `Back-end/.env` avec des paramètres de développement, puis démarrer PostgreSQL et MinIO avec `docker compose up -d` depuis `Back-end`.
-
-2. Installer les dépendances, générer le client Prisma et appliquer les migrations :
-
-   ```powershell
-
-   cd Back-end
-
-   npm ci
-
-   npx prisma generate
-
-   npx prisma migrate deploy
-
-   npm run start:dev
-
-   ```
-
-3. Dans un second terminal, créer `Front-end/.env` avec `VITE_USE_MOCK=false`, puis lancer :
-
-   ```powershell
-
-   cd Front-end
-
-   npm ci
-
-   npm run dev
-
-   ```
-
-4. Créer un compte, se connecter, déposer un fichier de test, ouvrir le lien dans une fenêtre privée, télécharger le fichier et le supprimer depuis « Mes fichiers ».
-
-5. Vérifier également l’accès public au diagnostic de base de données sur `http://localhost:3000/database-check`.
-
-N’utilise que des fichiers et des secrets de test. Ne lance pas les essais de dépôt, de suppression ou de purge sur des données de production.
-
-### Graphiques de couverture de code
-
-Les mesures back-end ci-dessous ont été recalculées le 11 décembre 2026 avec `npm run test:cov -- --runInBand`. Les 19 suites et les 146 tests back-end passent. La couverture indique la part du code exécutée par les tests, pas le pourcentage de tests réussis.
-
-| Partie | Lignes | Instructions | Fonctions | Branches |
-| :---- | :---- | :---- | :---- | :---- |
-| Front-end | **N/D** — exécution Cypress non aboutie | **N/D** | **N/D** | **N/D** |
-| Back-end | **100 %** (295/295) | **100 %** (318/318) | **100 %** (57/57) | **84,57 %** (169/200) |
-
-**Graphique — front-end**
-
-```text
-Front-end : N/D — aucun résultat de couverture Cypress produit lors de cette vérification
-```
-
-**Graphique — back-end** — 10 blocs représentent 100 % :
-
-```text
-Lignes       100 %  ██████████
-Instructions 100 %  ██████████
-Fonctions    100 %  ██████████
-Branches      84,57 % ████████▌░
-```
-
-La collecte Istanbul du front-end est configurée dans Vite et Cypress (`vite-plugin-istanbul`, `@cypress/code-coverage` et la commande `npm run test:e2e:coverage`). Cependant, les scénarios Cypress n’ont pas pu être exécutés dans cet environnement : Cypress 16.4 ne démarre pas son exécutable de vérification (code de sortie `2147483651`) et le port `5173` était déjà occupé. Aucun pourcentage front-end n’est donc publié ; ne pas interpréter cette absence comme une couverture de 0 %. Relancer `npm run test:e2e:coverage` dans un environnement où Cypress peut démarrer et où le port configuré est libre pour produire le rapport HTML `Front-end/coverage/index.html`.
-## 4\. Cas de tests fonctionnels
-
-| ID | Parcours / résultat attendu | Vérification prévue |
-| :---- | :---- | :---- |
-| AUTH-01 | L’inscription valide crée un compte et renvoie un jeton. | Automatisée : service et route HTTP. |
-| AUTH-02 | Une adresse e-mail mal formée ou un mot de passe d’inscription trop court est rejeté avec une erreur de validation. | Automatisée : schémas et route HTTP. |
-| AUTH-03 | Une adresse déjà utilisée est rejetée avec le statut `409`. | Automatisée : service et route HTTP. |
-| AUTH-04 | Des identifiants invalides ou un compte inexistant renvoient `401` sans révéler si l’adresse existe. | Automatisée : service et route HTTP. |
-| AUTH-05 | `/auth/me` est inaccessible sans JWT et renvoie l’utilisateur avec un jeton valide. | Automatisée : route HTTP. |
-| FILE-01 | Un dépôt sans fichier est refusé ; un dépôt valide renvoie un lien de partage et une expiration. | Automatisée : contrôleur et route HTTP. |
-| FILE-02 | Un seul fichier peut être envoyé par requête et la limite de taille est de 1 Go. | À vérifier sur l’intercepteur HTTP et le parcours réel ; éviter de créer un fichier de 1 Go en test manuel si une vérification automatisée ciblée suffit. |
-| FILE-03 | La durée par défaut vaut 7 jours ; les durées de 1 à 7 jours sont valides et les valeurs hors limites sont rejetées. | Automatisée : règles et service. |
-| FILE-04 | Le mot de passe de partage est facultatif ; s’il est défini, il n’est jamais stocké en clair et sa longueur ne dépasse pas 128 caractères. | Automatisée : règles et service. |
-| FILE-05 | Le propriétaire voit ses fichiers et peut les supprimer ; un autre compte ne peut ni les consulter dans son espace ni les supprimer. | Automatisée : service et routes HTTP. |
-| SHARE-01 | Un jeton mal formé, forgé ou associé à un fichier supprimé est rejeté. | Automatisée : service et route HTTP. |
-| SHARE-02 | Un lien valide affiche ses métadonnées ; un fichier expiré ne peut plus être téléchargé (`410`). | Automatisée : service et route HTTP. |
-| SHARE-03 | Un mot de passe manquant ou incorrect empêche le téléchargement ; le bon mot de passe permet de récupérer le fichier. | Automatisée : service et route HTTP. |
-| SHARE-04 | Le téléchargement est servi en pièce jointe avec `X-Content-Type-Options: nosniff`, puis l’historique est enregistré sans IP en clair. | Automatisée : service et route HTTP. |
-| CLEAN-01 | La tâche planifiée supprime du stockage puis de la base les fichiers arrivés à expiration ; un échec de suppression est journalisé et retenté ultérieurement. | À compléter : le service de purge existe, mais aucun fichier de test dédié n’est présent actuellement. |
-| UI-01 | L’interface montre clairement les erreurs de saisie, de connexion, de dépôt et de téléchargement, sans bloquer la navigation. | Contrôle manuel nécessaire en plus de lint et build. |
-
-Les tests HTTP back-end assemblent les vrais contrôleurs, guards, pipes et intercepteurs avec Prisma simulé et un disque `InMemoryDisk`. Ils vérifient le contrat HTTP sans tester une vraie instance PostgreSQL ou MinIO.
-
-## 5\. Contrôles d’accessibilité et d’interface
-
-Objectif du projet : **WCAG 2.2 niveau AA** et **RGAA 4.1**. Le lint et le build ne suffisent pas à démontrer la conformité complète : effectuer aussi les contrôles manuels ci-dessous, conformément à [`Front-end/ACCESSIBILITE.md`](http://Front-end/ACCESSIBILITE.md).
-
-| Contrôle | Critère d’acceptation | Pages |
-| :---- | :---- | :---- |
-| Navigation clavier | Toutes les actions sont accessibles au clavier, le focus est visible, l’ordre est logique et le lien « Aller au contenu » fonctionne. | `/`, `/login`, `/signup`, `/upload`, `/share/:token`, `/mes-fichiers` |
-| Lecteur d’écran | Avec NVDA, les titres, libellés, erreurs, états de chargement, confirmations et contrôles sont annoncés correctement. | Toutes les pages ci-dessus |
-| Zoom | À 200 %, le texte reste lisible et les actions essentielles ne sont pas masquées ou coupées. | Toutes les pages ci-dessus |
-| Mouvement réduit | `prefers-reduced-motion` réduit ou supprime les animations non essentielles. | Navigation, menus et retours d’état |
-| Contrastes | Vérifier les textes, composants, bordures et états de focus dans les outils de contraste du navigateur. | Toutes les pages ci-dessus |
-| Responsive | Vérifier les largeurs mobile, tablette et bureau, le menu mobile, les formulaires et la page de téléchargement. | Toutes les pages ci-dessus |
-| Erreurs et confirmations | Chaque erreur est compréhensible, associée au champ concerné et annoncée ; les succès de copie, dépôt et suppression sont perceptibles. | Inscription, connexion, dépôt, partage, espace personnel |
-
-## 6\. Définition de terminé
-
-Une livraison peut être considérée prête lorsque :
-
-- `npm run lint` et `npm run build` passent pour le back-end et le front-end ;  
-- `npm test` et `npm run test:e2e` passent côté back-end ;  
-- `npm run test:e2e:ci` passe côté front-end, ou les échecs Cypress sont consignés et corrigés avant livraison ;  
-- les parcours de dépôt, de lien protégé, d’expiration, de téléchargement et de suppression ont été vérifiés avec des données de test ;  
-- les contrôles clavier, NVDA, zoom 200 %, réduction des animations, contrastes et responsive ont été réalisés et leurs résultats consignés ;  
-- tout échec est associé à une étape reproductible, au résultat attendu, au résultat observé et à une capture ou un journal si utile.
-
-## 7\. Écarts connus à suivre
-
-- Le workflow [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) installe les dépendances front-end, lance `npm run test:e2e:ci` avec Node.js 22 et publie les captures en cas d’échec. La commande et les scripts Cypress sont présents dans `Front-end/package.json`. Le workflow vérifie les parcours de l’interface avec des réponses API simulées ; il ne remplace pas les tests d’intégration de l’API réelle.  
-- Aucun test dédié n’est présent pour le service de purge planifiée des fichiers expirés.  
-- Les suites automatisées back-end simulent PostgreSQL et le stockage : prévoir un parcours manuel ou une suite d’intégration dédiée pour confirmer les migrations, les identifiants MinIO, la création du bucket et la purge réelle.
-
-### Diagnostic : `Cannot find module '@nestjs/schedule'`
-
-Le back-end importe `@nestjs/schedule` pour exécuter la purge planifiée. La dépendance est déclarée dans `Back-end/package.json`. Depuis `Back-end`, synchronise les dépendances avec le lockfile puis vérifie leur présence :
-
-```powershell
-npm ci
-npm ls @nestjs/schedule
-npm run build
-```
-
-&nbsp;
-
-Si l’erreur persiste, vérifie que le terminal est bien dans le dossier `Back-end`, que `package-lock.json` est à jour par rapport à `package.json`, et que l’installation des dépendances s’est terminée sans erreur.
+Avant livraison, conserver le commit, les versions, les commandes, les résultats et les limites de chaque essai. En cas de dépôt sans session, contrôler également que le message affiché est compréhensible en français et invite à se connecter. Une réponse brute `Unauthorized` reste à traiter côté interface si elle apparaît. Pour tout échec, noter le scénario minimal, le résultat attendu, le résultat obtenu et la preuve après correction. Retirer les jetons, liens privés et identifiants des captures. Terminer par la recette réelle et les [contrôles de mise en production](MAINTENANCE.md).

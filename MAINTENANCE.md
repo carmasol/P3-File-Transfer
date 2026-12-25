@@ -1,196 +1,140 @@
-# MAINTENANCE.md — Exploitation et maintenance DataShare
+# DataShare · Maintenance et exploitation
 
-## 1. Objet
+[Installation](README.md) · [Recette](TESTING.md) · [Sécurité](SECURITY.md) · [Mesures de charge](PERF.md)
 
-Ce guide décrit les opérations courantes pour maintenir DataShare : mise à jour des dépendances, migrations PostgreSQL, sauvegardes, surveillance, purge des fichiers expirés et préparation d’une livraison.
+Ce guide s’applique au MVP [`adc84a8`](https://github.com/carmasol/P3-File-Transfer/commit/adc84a87b423e63ab51880b44fea9fcd5560f0bc) du 25 décembre 2026. Il décrit les opérations disponibles dans le dépôt et les procédures proposées pour préparer la production.
 
-Il s’applique au dépôt comprenant `Back-end` (NestJS, Prisma, PostgreSQL, MinIO) et `Front-end` (React, Vite). Les procédures de sécurité et de test détaillées sont dans [`SECURITY.md`](SECURITY.md) et [`TESTING.md`](TESTING.md) ; les mesures de capacité sont dans [`PERF.md`](PERF.md).
+## Ce qui est automatisé
 
-> Les commandes ci-dessous supposent un environnement local ou de préproduction. Ne les exécute pas contre une production sans validation, sauvegarde vérifiée et fenêtre de maintenance appropriée.
+| Composant | Automatisation présente | Limite opérationnelle |
+| --- | --- | --- |
+| [Docker Compose](Back-end/compose.yaml) | PostgreSQL, MinIO, vérifications de santé et création initiale du bucket | React et NestJS démarrent séparément. Les volumes locaux n’apportent aucune sauvegarde externe. |
+| [GitHub Actions](.github/workflows/e2e.yml) | Installation du front-end, Cypress sur Ubuntu, collecte des captures en cas d’échec | Le workflow ne lance ni Jest, ni k6, ni les builds de livraison. Aucun déploiement automatique n’est démontré. |
+| [Purge NestJS](Back-end/src/files/files-cleanup.service.ts) | Une exécution par heure, avec protection contre les chevauchements dans le même processus | L’API doit fonctionner. Plusieurs instances nécessitent une coordination. |
+| [Observe](Back-end/src/app.module.ts) | Module intégré à NestJS | La collecte dépend de la configuration. Vérifier la réception des données et les alertes dans chaque environnement. |
 
-## 2. Principes de maintenance
+## Calendrier proposé
 
-- Conserver `package-lock.json` comme référence et utiliser `npm ci` pour les installations reproductibles.
-- Relire les changements de dépendances, migrations et fichiers Compose avant de les fusionner.
-- Ne pas committer de secrets, `.env`, dumps de base, fichiers utilisateurs ou exports Observe.
-- Garder PostgreSQL et MinIO privés ; ne pas exposer leur console ou leurs ports au réseau public.
-- Vérifier que le mode mock du front-end est désactivé dans chaque build destiné à un environnement réel (`VITE_USE_MOCK=false`).
-- Garder les documents (`README.md`, `SECURITY.md`, `TESTING.md`, `PERF.md`) cohérents avec les limites et scripts réellement présents dans le code.
+Les responsables ci-dessous désignent des rôles. Dans le MVP, une même personne peut en assurer plusieurs. Adapter les fréquences aux objectifs de disponibilité et de rétention retenus.
 
-## 3. Rythme des opérations
+| Quand | Responsable | Action | Preuve à conserver |
+| --- | --- | --- | --- |
+| À chaque modification | Développement | Relire le diff, tester le comportement modifié, vérifier les secrets et la cohérence des cinq documents | Commit, commande et résultat |
+| À chaque pull request | Relecture technique | Examiner migrations, permissions, dépendances et tests de non-régression. Contrôler le workflow et les tests hors CI. | Lien vers l’exécution et résultats locaux |
+| Avant chaque livraison | Responsable de livraison | Rejouer la recette réelle et les scénarios de charge pertinents, sauvegarder, vérifier le retour arrière | Version, écarts acceptés et décision |
+| Chaque jour en exploitation | Exploitation | Examiner erreurs, quotas, santé des services, retard de purge et dernière sauvegarde réussie | Tableau de suivi et incidents ouverts |
+| Chaque semaine | Développement et exploitation | Examiner les alertes de dépendances, les temps de réponse et les objets incohérents | Actions classées par priorité |
+| Chaque mois et avant une évolution majeure | Exploitation | Tester une restauration isolée et revoir les versions Node.js, PostgreSQL, MinIO et les images | Durée de reprise, pertes constatées et corrections |
 
-| Fréquence | Opération |
-| --- | --- |
-| À chaque modification | Examiner le diff et `git status`, relire les changements de configuration, puis exécuter les contrôles du [`TESTING.md`](TESTING.md) adaptés aux fichiers modifiés. |
-| À chaque pull request | Vérifier le lint et le build front/back, les tests back-end concernés, les migrations incluses et les secrets accidentellement ajoutés. |
-| Avant chaque livraison | Créer une sauvegarde vérifiée, confirmer les variables d’environnement, appliquer les migrations en préproduction, vérifier dépôt/téléchargement/suppression, surveiller les logs et réconcilier la documentation. |
-| Chaque semaine en exploitation | Vérifier santé des services, erreurs de l’API, stockage utilisé, échecs de purge et disponibilité des sauvegardes. Adapter la fréquence aux besoins de service. |
-| Chaque mois et avant une mise à niveau majeure | Examiner les dépendances, versions des images Docker, espace disque, rétention des sauvegardes et procédure de restauration. Effectuer un test de restauration en environnement isolé. |
+## Installer et mettre à jour les dépendances
 
-Ces fréquences sont un point de départ pour le projet ; elles doivent être adaptées au niveau de service et à la durée de conservation des données.
-
-## 4. Installation reproductible et mises à jour
-
-Pour remettre les dépendances d’un dossier en cohérence avec son lockfile :
+Depuis chacun des dossiers `Back-end` et `Front-end`, exécuter les commandes séparément dans une branche de travail. Utiliser Node.js 24.9 ou supérieur pour le serveur. Le workflow front-end utilise Node.js 22.
 
 ```powershell
-cd Back-end
 npm ci
-```
-
-Puis, dans un autre terminal ou après être revenu à la racine :
-
-```powershell
-cd Front-end
-npm ci
-```
-
-Pour examiner les mises à jour candidates, depuis chaque dossier :
-
-```powershell
 npm outdated
 npm audit
+npm audit --omit=dev
 ```
 
-Les rapports d’audit sont à examiner avant toute mise à jour automatique. Pour une mise à jour : modifier les dépendances nécessaires, mettre à jour le lockfile avec npm, relire le diff, puis exécuter lint, build et tests conformément à [`TESTING.md`](TESTING.md). Éviter les mises à jour globales sans examen des changements majeurs et de leurs notes de version.
+`npm ci` réinstalle les versions du verrou. `npm outdated` signale les versions disponibles. Les deux audits distinguent le périmètre complet de celui qui exclut les dépendances de développement. Pour chaque alerte, relever la dépendance directe ou transitive, la version, l’exposition réelle, le correctif et le test de non-régression. Garder les alertes non résolues dans le suivi avec une échéance.
 
-Le back-end déclare Node.js **24.9 ou supérieur** dans son `package.json`. Respecter cette contrainte pour son installation, sa compilation et son exécution.
+Mettre à jour un groupe cohérent à la fois, inclure le `package-lock.json` associé et relire son diff. Pour Prisma, vérifier ensemble CLI, client et adaptateur PostgreSQL. Éviter les mises à niveau forcées sans revue. Remplacer les images MinIO étiquetées `latest` par des références validées et reproductibles avant production.
 
-## 5. Base de données et migrations Prisma
+## Diagnostiquer une indisponibilité
 
-### Développer une migration
-
-Après une modification de `Back-end/prisma/schema.prisma`, depuis `Back-end` :
+Depuis `Back-end`, examiner d’abord l’état local. Ne partager les journaux qu’après suppression des données sensibles.
 
 ```powershell
-npx prisma generate
-npx prisma migrate dev --name description_courte
+docker compose ps -a
+docker compose logs --tail 80 postgres minio minio-init
+Invoke-RestMethod -Uri "http://localhost:3000/database-check"
+npx prisma migrate status --config ./prisma7.config.ts
 ```
 
-Relire les fichiers générés dans `prisma/migrations/`, vérifier que la migration ne supprime pas ou ne transforme pas les données sans intention, puis tester le démarrage et les parcours concernés.
+| Symptôme | Vérification | Action |
+| --- | --- | --- |
+| Interface disponible mais données incohérentes | Valeur de `VITE_USE_MOCK` au démarrage ou à la compilation, cible de `/api` | Relancer Vite ou reconstruire l’interface en mode réel. Vérifier le proxy. |
+| L’API ne démarre pas | Port, variables requises, chaîne de connexion, état des migrations | Corriger la configuration de l’environnement puis redémarrer. Préserver les volumes existants. |
+| Diagnostic PostgreSQL réussi mais transferts impossibles | État MinIO, port 9000, compte S3, bucket, espace disque | Vérifier le code de sortie de `minio-init` puis tester un petit transfert. |
+| Suppression en `503` | Erreur du stockage avant suppression de la ligne | Rétablir le stockage puis réessayer avec le compte propriétaire. |
+| Connexions lentes sous charge | CPU, mémoire, concurrence, opérations scrypt et attente PostgreSQL | Rejouer `load:auth` sur l’environnement dédié et comparer les métriques avant de modifier les limites. |
+| CI rouge | Premier scénario en échec, commit, journaux et artefacts | Reproduire la suite concernée, corriger la cause et contrôler l’exécution du nouveau commit. |
 
-### Déployer les migrations
+Compose vérifie PostgreSQL avec `pg_isready` et MinIO avec `mc ready local`. Le service `minio-init` est ponctuel. `GET /database-check` effectue deux comptages et retourne un nom de base fixe. Pour la production, réserver cette route au réseau interne et prévoir des sondes distinctes pour le processus et sa capacité à servir les requêtes. La sonde de disponibilité doit contrôler les dépendances utiles sans exposer de compteurs.
 
-En préproduction ou production, après sauvegarde et revue de la migration :
+## Surveiller la purge et les données
+
+L’API refuse le téléchargement dès l’échéance. Le traitement horaire sélectionne les lignes dont `expiresAt` est passé, hors états `DELETED` et `FAILED`. Pour chacune, il supprime l’objet MinIO puis la ligne `File`. La relation `onDelete: Cascade` du [schéma Prisma](Back-end/prisma/schema.prisma) retire l’historique associé.
+
+En cas d’erreur sur un fichier, le traitement continue avec les autres. Une ligne encore présente reste éligible au passage suivant. L’absence de message de suppression ne prouve pas qu’une tâche planifiée s’est exécutée sur un lot vide.
+
+Pour contrôler le retard sans afficher de données personnelles, lancer cette requête en lecture seule sur la base de l’environnement concerné.
+
+```sql
+SELECT count(*) AS en_attente, min("expiresAt") AS premiere_echeance
+FROM "File"
+WHERE "expiresAt" <= now()
+  AND status NOT IN ('DELETED', 'FAILED');
+```
+
+Si la plus ancienne échéance traverse plusieurs passages, vérifier le processus, les erreurs MinIO et PostgreSQL, puis rapprocher les clés de stockage et les lignes. Une écriture interrompue peut laisser un objet sans métadonnées. Une panne SQL après effacement peut laisser une ligne sans objet. Confirmer le propriétaire, l’état et l’échéance avant toute réparation. Ne jamais supprimer automatiquement tous les écarts détectés.
+
+Les [six tests automatisés](Back-end/src/files/files-cleanup.service.spec.ts) valident la logique avec des doublures. Avant une exploitation multi-instance, choisir un ordonnanceur unique ou un verrou distribué, puis vérifier sur deux instances qu’un lot n’est traité qu’une fois.
+
+## Réagir à un incident de sécurité
+
+1. **Contenir.** Limiter l’accès au service concerné. Pour un lien divulgué, identifier le partage avec le propriétaire et interrompre l’accès selon la procédure autorisée.
+2. **Conserver les preuves.** Noter le premier signal, l’heure, le commit et les opérations touchées. Restreindre l’accès aux journaux et retirer les données sensibles des extraits de travail.
+3. **Corriger.** Révoquer les accès compromis, préparer la [rotation des secrets](SECURITY.md) et déployer la correction sur une cible de contrôle avant la reprise.
+4. **Rétablir et vérifier.** Tester le refus de l’ancien accès, l’accès légitime et la cohérence des données. Consigner la cause, les personnes prévenues, la date de clôture et le test de non-régression.
+
+## Sauvegarder et restaurer
+
+Définir avec le responsable métier la perte de données maximale acceptable (RPO), le délai de reprise visé (RTO) et la durée de conservation des copies. Ces objectifs restent à fixer pour le MVP.
+
+1. **Préparer un point cohérent.** Identifier le commit, les migrations appliquées et les versions des services. Pour une sauvegarde simple, suspendre les écritures et la purge pendant la capture des deux stockages.
+2. **Sauvegarder PostgreSQL et MinIO.** Réaliser une sauvegarde PostgreSQL adaptée au volume, par exemple `pg_dump` au format personnalisé, et copier les objets du bucket avec leurs clés et métadonnées. Préserver la configuration et les versions des secrets dans un coffre distinct. Chiffrer les copies et contrôler leur accès.
+3. **Vérifier sur une cible isolée.** Restaurer dans une base vide et un bucket privé distinct. Désactiver les accès publics et les tâches planifiées pendant les contrôles. Vérifier la cohérence entre `File.storageKey` et les objets, puis comparer les empreintes d’un échantillon de fichiers.
+4. **Respecter les suppressions.** Réconcilier les suppressions postérieures à la sauvegarde, retirer les fichiers expirés et vérifier les autorisations avant de rouvrir les accès. Vérifier la clé de partage utilisée lors de la restauration.
+5. **Prouver la reprise.** Tester connexion, dépôt, téléchargement et suppression. Consigner la date du dernier état cohérent restauré, la durée de l’exercice et les écarts aux objectifs.
+
+`docker compose down -v` supprime les volumes du projet. Réserver cette opération aux environnements jetables explicitement identifiés. Le script `load:seed` réinitialise également les données de charge. Voir les [précautions k6](PERF.md).
+
+## Préparer une livraison et un retour arrière
+
+### Avant le déploiement
+
+- Vérifier `git status` et `git diff --check`. Pour les fichiers déjà indexés, utiliser `git diff --cached --check`. Vérifier qu’aucun secret ou marqueur de fusion n’est ajouté.
+- Relire les scripts, les migrations et toute documentation assistée par IA en comparant chaque affirmation aux sources. Tester les commandes sur une copie de travail et noter les limites des mesures.
+- Exécuter le [plan de tests](TESTING.md), construire l’interface avec `VITE_USE_MOCK=false` et vérifier le routage de `/share/<jeton>` à l’ouverture directe.
+- Revoir les [conditions de sécurité](SECURITY.md), sauvegarder les deux stockages et conserver la version précédente déployable. Prévoir des migrations compatibles avec cette version pendant la transition.
+
+### Migrations et mise en service
+
+Depuis `Back-end`, préparer le client et compiler. La variable `DATABASE_URL` doit correspondre à la cible vérifiée.
 
 ```powershell
-cd Back-end
-npx prisma migrate deploy
-npx prisma generate
+npx prisma validate --config ./prisma7.config.ts
+npx prisma generate --config ./prisma7.config.ts
 npm run build
 ```
 
-Planifier une migration incompatible avec le code en plusieurs versions, afin que l’application puisse fonctionner pendant le déploiement. Ne pas utiliser `prisma migrate reset` sur une base contenant des données à conserver.
-
-### Diagnostic
-
-- Vérifier la connexion PostgreSQL et les journaux du conteneur.
-- Le endpoint `/database-check` confirme la connexion mais renvoie aussi le nombre de comptes et de fichiers ; ne pas l’exposer publiquement sans avoir réduit ces informations.
-- Si le client Prisma généré ne correspond plus au schéma, relancer `npx prisma generate` depuis `Back-end`.
-- Avant une migration en production, confirmer la sauvegarde et la possibilité de restauration ; une migration peut nécessiter un plan de retour arrière spécifique.
-
-## 6. PostgreSQL, MinIO et sauvegardes
-
-Le fichier `Back-end/compose.yaml` fournit PostgreSQL et MinIO pour le développement local. Il utilise des volumes Docker nommés `postgres_data` et `minio_data`, des identifiants fournis par `.env` et des images avec des tags mobiles (`postgres:18`, `minio/minio:latest`, `minio/mc:latest`). Ne considère pas le Compose local comme une stratégie de sauvegarde ou de haute disponibilité de production.
-
-### Politique de sauvegarde à définir pour l’environnement hébergé
-
-Sauvegarder de manière coordonnée :
-
-1. PostgreSQL (comptes, métadonnées des fichiers, liens/hachages et historiques) ;
-2. le stockage MinIO des objets ;
-3. les éléments nécessaires à la restauration des secrets et de la configuration, conservés séparément et de façon sécurisée.
-
-Définir et documenter une fréquence, une rétention, un chiffrement et un emplacement de sauvegarde hors de l’instance principale. Les sauvegardes de la base et des objets doivent être cohérentes entre elles ; restaurer une base sans les objets correspondants, ou l’inverse, peut rendre des liens inutilisables.
-
-Après chaque sauvegarde importante : vérifier qu’elle est lisible. Au moins une fois par mois et avant une migration risquée, réaliser une restauration dans un environnement isolé, puis vérifier connexion, liste des fichiers, téléchargement et purge. Consigner date, durée, résultat et personne responsable. Ne jamais tester une restauration sur la base de production.
-
-### Local uniquement
-
-Démarrer les services de développement depuis `Back-end` avec :
+Appliquer les migrations relues une seule fois par environnement, d’abord en préproduction. Examiner les migrations en attente et les changements destructifs avant toute exécution. Ne pas employer `migrate dev` ou `migrate reset` pour livrer.
 
 ```powershell
-docker compose up -d
+npx prisma migrate deploy --config ./prisma7.config.ts
+npx prisma migrate status --config ./prisma7.config.ts
+$env:NODE_ENV = "production"
+npm run start:prod
 ```
 
-État des services :
+Configurer le serveur web pour servir `Front-end/dist/`, renvoyer les routes React vers `index.html` et transmettre `/api/*` à NestJS en retirant le préfixe. Activer HTTPS et ajuster les limites et délais du proxy au multipart. Vérifier `APP_URL`, les ports privés et l’absence de Swagger public. Le proxy de développement Vite ne fait pas partie du build.
 
-```powershell
-docker compose ps
-docker compose logs --tail 100 postgres minio
-```
+### Contrôle et décision de repli
 
-Les commandes ci-dessus ne réalisent pas de sauvegarde. Avant toute suppression de volumes ou réinitialisation Docker, vérifier que les données ne sont pas à conserver. Ne pas supprimer `postgres_data` ou `minio_data` pour résoudre un problème de démarrage sans avoir d’abord vérifié et sauvegardé leur contenu utile.
+Après bascule, vérifier les routes privées, le refus intercompte, un transfert de bout en bout et la suppression. Comparer les erreurs HTTP, le p95 par route, les ressources et le retard de purge à la référence de préproduction.
 
-## 7. Rétention et purge des fichiers
+Si une régression critique apparaît, limiter le trafic concerné et suspendre les écritures à risque. Revenir aux artefacts applicatifs précédents si le schéma le permet. Sinon, évaluer une correction de migration ou une restauration coordonnée en tenant compte des écritures récentes. Un retour au commit précédent ne défait pas les changements SQL. Rejouer la recette et documenter la cause, l’impact, les actions et le test ajouté.
 
-La règle présente dans le code limite la durée de partage à **7 jours** (valeur par défaut et maximum actuels). L’API refuse le téléchargement lorsque `expiresAt` est dépassé. La tâche de `FilesCleanupService` s’exécute toutes les heures : elle supprime l’objet MinIO puis la ligne `File` ; l’historique associé est supprimé en cascade.
-
-À surveiller :
-
-- les messages de purge réussie ou échouée dans les logs ;
-- l’évolution du volume de fichiers expirés et l’espace MinIO consommé ;
-- la cohérence entre lignes PostgreSQL et objets MinIO après une erreur ;
-- les échecs répétés, qui seront réessayés au passage horaire suivant.
-
-Aucun tableau de bord de purge dédié ni test automatisé spécifique à cette tâche n’est actuellement identifié dans le dépôt. Prévoir une vérification manuelle en préproduction jusqu’à l’ajout de ces moyens de contrôle.
-
-## 8. Logs, métriques et disponibilité
-
-Le module NestJS Observe est intégré au back-end. Si Observe est utilisé dans l’environnement, fournir `OBSERVE_APP_KEY` et `OBSERVE_APP_SECRET` dans le gestionnaire de secrets de la plateforme ; ne jamais publier ces valeurs.
-
-Surveiller au minimum :
-
-- disponibilité et temps de réponse de l’API ;
-- erreurs HTTP `5xx` et erreurs Prisma/MinIO ;
-- CPU, mémoire, redémarrages et espace disque des services ;
-- connexions et espace PostgreSQL ;
-- taille du bucket et taux d’échec des transferts ;
-- durée et résultat de la purge horaire.
-
-Ne pas enregistrer de JWT, mot de passe, contenu de fichier, clé S3 ou URL de partage complète. Restreindre l’accès aux journaux et appliquer une durée de rétention adaptée.
-
-## 9. Préparation d’une livraison
-
-Depuis chaque dossier du projet, effectuer les contrôles définis dans [`TESTING.md`](TESTING.md) :
-
-```powershell
-# Back-end
-cd Back-end
-npm run lint
-npm run build
-npm test
-npm run test:e2e
-
-# Front-end, dans un nouveau terminal
-cd Front-end
-npm run lint
-npm run build
-```
-
-Avant de créer une version ou de fusionner :
-
-- vérifier `git status` et `git diff --check` ;
-- rechercher les marqueurs de conflit (`<<<<<<<`, `=======`, `>>>>>>>`) et résoudre tout conflit ;
-- vérifier qu’aucun `.env`, dump, fichier d’utilisateur ou secret n’est inclus ;
-- vérifier les migrations, les variables de production, le mode mock et la version de Node ;
-- faire une sauvegarde et confirmer la restauration prévue ;
-- tester les principaux parcours après déploiement et surveiller les journaux.
-
-Le workflow [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) doit être contrôlé avant de s’appuyer sur lui : dans l’état du dépôt examiné, il appelle `npm run test:e2e:ci`, commande absente de `Front-end/package.json`.
-
-## 10. Procédure en cas d’incident
-
-1. Relever l’heure, le commit déployé, l’environnement et les symptômes sans copier de données sensibles dans un ticket public.
-2. Consulter les logs et métriques de l’API, PostgreSQL et MinIO ; vérifier les événements de purge et l’espace disponible.
-3. Limiter l’impact : isoler le service concerné ou désactiver temporairement le parcours affecté selon la procédure de déploiement.
-4. Ne pas supprimer les volumes, bases ou objets pendant le diagnostic.
-5. Restaurer depuis une sauvegarde validée si nécessaire, après décision documentée et dans l’environnement ciblé.
-6. Après rétablissement, vérifier les parcours, comparer l’état des métadonnées et objets, consigner la cause et créer une action corrective.
-7. Pour une vulnérabilité, appliquer la procédure privée de [`SECURITY.md`](SECURITY.md).
-
-## 11. Historique de maintenance
-
-| Date | Version / commit | Opération | Résultat | Responsable / suivi |
-| --- | --- | --- | --- | --- |
-| À compléter | — | — | — | — |
+**Références** · [Sauvegarde et restauration PostgreSQL 18](https://www.postgresql.org/docs/18/backup.html) · [Commandes Prisma](https://www.prisma.io/docs/orm/reference/prisma-cli-reference) · [Installation npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/)
