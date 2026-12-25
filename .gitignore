@@ -35,3 +35,8 @@ Thumbs.db
 
 # Tests
 coverage/
+
+# Charge (k6) : résultats locaux et jeu de données
+Back-end/loadtests/results/*
+!Back-end/loadtests/results/.gitkeep
+Back-end/loadtests/.seed.json
