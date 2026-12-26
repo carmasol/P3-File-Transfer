@@ -8,7 +8,6 @@ import { StorageModule } from '@nestjs/storage';
 import { createObserveModule } from '@nestjs/observe';
 
 import { PrismaModule } from './prisma/prisma.module';
-import { DatabaseCheckModule } from './database-check/database-check.module';
 import { AuthModule } from './auth/auth.module';
 import { FilesModule } from './files/files.module';
 import { createStorageOptions } from './storage/storage.config';
@@ -57,9 +56,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
     // Connexion Prisma / PostgreSQL
     PrismaModule,
-
-    // Vérification de la base de données
-    DatabaseCheckModule,
 
     AuthModule,
     FilesModule,

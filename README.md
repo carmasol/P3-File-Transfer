@@ -88,7 +88,7 @@ npx prisma migrate status --config ./prisma7.config.ts
 npm run start:dev
 ```
 
-Le nom du [fichier de configuration Prisma](Back-end/prisma7.config.ts) justifie le paramètre `--config`. Les migrations existantes créent les tables puis l’index d’expiration. Dans un autre terminal, vérifier [le diagnostic PostgreSQL](http://localhost:3000/database-check). Un retour `connected` confirme les deux comptages. Pour vérifier MinIO, effectuer un transfert réel.
+Le nom du [fichier de configuration Prisma](Back-end/prisma7.config.ts) justifie le paramètre `--config`. Les migrations existantes créent les tables puis l’index d’expiration. Pour vérifier que PostgreSQL et MinIO répondent, effectuer un cycle complet depuis un autre terminal : inscription, dépôt, partage puis téléchargement.
 
 ### 3. Démarrer React
 
@@ -136,7 +136,6 @@ En développement, [Swagger UI](http://localhost:3000/api) et [OpenAPI JSON](htt
 | `POST /auth/register` | Public | JSON `email`, `password`. Retour `201` avec `token` et `user`. Doublon `409`. |
 | `POST /auth/login` | Public | Mêmes champs. Retour `200` avec `token` et `user` ou `401`. |
 | `GET /auth/me` | JWT | `200` avec `id` et `email`. Sans session valide, `401`. |
-| `GET /database-check` | Public | `200` avec `status`, `database`, `users` et `files`. Diagnostic de développement. |
 | `POST /files` | JWT | `multipart/form-data` avec `file` obligatoire. `expiresInDays` et `password` sont facultatifs. Retour `201` avec `shareToken`, `shareUrl` et `expiresAt`. |
 | `GET /files/mine` | JWT | `200` avec la liste du propriétaire, du plus récent au plus ancien. |
 | `GET /files/share/{token}` | Lien | `200` avec nom, type, taille, échéance, `expired` et `requiresPassword`. Lien inconnu `404`. |
