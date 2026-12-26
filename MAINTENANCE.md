@@ -48,7 +48,6 @@ Depuis `Back-end`, examiner d’abord l’état local. Ne partager les journaux 
 ```powershell
 docker compose ps -a
 docker compose logs --tail 80 postgres minio minio-init
-Invoke-RestMethod -Uri "http://localhost:3000/database-check"
 npx prisma migrate status --config ./prisma7.config.ts
 ```
 
@@ -56,12 +55,12 @@ npx prisma migrate status --config ./prisma7.config.ts
 | --- | --- | --- |
 | Interface disponible mais données incohérentes | Valeur de `VITE_USE_MOCK` au démarrage ou à la compilation, cible de `/api` | Relancer Vite ou reconstruire l’interface en mode réel. Vérifier le proxy. |
 | L’API ne démarre pas | Port, variables requises, chaîne de connexion, état des migrations | Corriger la configuration de l’environnement puis redémarrer. Préserver les volumes existants. |
-| Diagnostic PostgreSQL réussi mais transferts impossibles | État MinIO, port 9000, compte S3, bucket, espace disque | Vérifier le code de sortie de `minio-init` puis tester un petit transfert. |
+| L’API répond mais les transferts échouent | État MinIO, port 9000, compte S3, bucket, espace disque | Vérifier le code de sortie de `minio-init` puis tester un petit transfert. |
 | Suppression en `503` | Erreur du stockage avant suppression de la ligne | Rétablir le stockage puis réessayer avec le compte propriétaire. |
 | Connexions lentes sous charge | CPU, mémoire, concurrence, opérations scrypt et attente PostgreSQL | Rejouer `load:auth` sur l’environnement dédié et comparer les métriques avant de modifier les limites. |
 | CI rouge | Premier scénario en échec, commit, journaux et artefacts | Reproduire la suite concernée, corriger la cause et contrôler l’exécution du nouveau commit. |
 
-Compose vérifie PostgreSQL avec `pg_isready` et MinIO avec `mc ready local`. Le service `minio-init` est ponctuel. `GET /database-check` effectue deux comptages et retourne un nom de base fixe. Pour la production, réserver cette route au réseau interne et prévoir des sondes distinctes pour le processus et sa capacité à servir les requêtes. La sonde de disponibilité doit contrôler les dépendances utiles sans exposer de compteurs.
+Compose vérifie PostgreSQL avec `pg_isready` et MinIO avec `mc ready local`. Le service `minio-init` est ponctuel. Aucune route de diagnostic de base n’est exposée par l’API. En production, prévoir des sondes distinctes pour le processus et sa capacité à servir les requêtes ; une sonde de disponibilité doit contrôler les dépendances utiles sans exposer de compteurs.
 
 ## Surveiller la purge et les données
 

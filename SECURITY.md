@@ -17,7 +17,6 @@ Contacter les mainteneurs du [dépôt](https://github.com/carmasol/P3-File-Trans
 | Supprimer | Identifiant du fichier et propriétaire issu de la session | `404` si le fichier est introuvable dans le périmètre du compte |
 | Consulter un partage | Jeton de partage valide et fichier encore référencé | `404` si le jeton est invalide ou la ligne supprimée |
 | Télécharger | Jeton valide, fichier disponible, mot de passe du lien si demandé | `401` si le mot de passe manque ou est incorrect, `410` si le fichier a expiré avant purge |
-| Consulter `GET /database-check` | Route déclarée publique | Les compteurs globaux sont visibles sans session. À restreindre avant production. |
 
 ### Pourquoi le propriétaire reçoit 204 et un autre compte 404
 
@@ -53,11 +52,9 @@ Le [fournisseur JWT](Back-end/src/auth/jwt-auth.provider.ts) utilise `sub` pour 
 
 ## Diagnostic, risques et actions prioritaires
 
-[`GET /database-check`](Back-end/src/database-check/database-check.controller.ts) facilite le diagnostic local avant connexion. La méthode GET lit successivement les nombres de comptes et de fichiers, toutes lignes confondues. Le nom `datashare_db` est une constante. Cette route ne teste ni le bucket ni le téléchargement. Une erreur de base remonte à NestJS.
-
 | Priorité | Risque observé | Action et vérification avant ouverture |
 | --- | --- | --- |
-| Haute | Accès public aux compteurs et métadonnées | Restreindre le diagnostic au réseau interne. Exposer si nécessaire un état minimal `200` ou `503`. Évaluer le masquage du nom et du type avant validation du mot de passe. |
+| Haute | Métadonnées de partage exposées avant le mot de passe | Évaluer le masquage du nom et du type avant validation du mot de passe. |
 | Haute | Exposition de secrets, de liens ou du JWT | Imposer HTTPS, séparer les secrets par environnement, masquer les URL de partage et les en-têtes sensibles dans les journaux. Vérifier les règles d’accès MinIO et le chiffrement des volumes. |
 | Haute | Abus de la connexion, des mots de passe de partage et du stockage | Ajouter des limites de débit et des quotas, contrôler les réponses `429` et la consommation de mémoire sous charge. Aucun limiteur global n’est confirmé dans le MVP. |
 | Haute | XSS et session locale | Conserver l’échappement React, traiter les noms de fichier comme du texte, contrôler les dépendances et déployer une politique CSP adaptée. Un script injecté pourrait lire le JWT. |
