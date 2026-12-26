@@ -121,7 +121,7 @@ npm run load:seed
 node dist/main
 ```
 
-Vérifier le nombre de comptes et de fichiers annoncé par le générateur. Le libellé `database` de `/database-check` est codé en dur. Il ne prouve pas quelle base a été sélectionnée.
+Vérifier le nombre de comptes et de fichiers annoncé par le générateur.
 
 ### 3. Exécuter un scénario à la fois
 
